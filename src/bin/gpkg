@@ -1,0 +1,75 @@
+#!/bin/bash
+# gpkg — G-OS package front-end.
+#
+#   gpkg install PKG...     install (binary via pacman/paru, or compiled via gemerge in source mode)
+#   gpkg remove PKG...      remove with unneeded dependencies
+#   gpkg update             update repo + AUR packages, Bedrock and the Ubuntu stratum
+#   gpkg search TERM        search the repos and the AUR
+#   gpkg info PKG           package details
+#   gpkg mode [binary|source]   show / switch the default install mode
+#   gpkg apt ARGS...        run apt inside the Ubuntu stratum (e.g. gpkg apt install htop)
+#   gpkg count-updates      number of pending updates (used by Waybar)
+#
+#   -b / --binary  force a binary install     -s / --source  force a source build
+set -uo pipefail
+CONF=/etc/gos/gos.conf
+mode=$(sed -n 's/^PKG_MODE=//p' "$CONF" 2>/dev/null); mode=${mode:-binary}
+purple=$'\e[1;38;2;168;85;247m'; dim=$'\e[2m'; rst=$'\e[0m'
+say() { printf '%s==>%s %s\n' "$purple" "$rst" "$*"; }
+aur() { if command -v paru >/dev/null; then paru "$@"; else echo "paru is not installed" >&2; return 1; fi; }
+ubuntu_stratum() { command -v brl >/dev/null && brl list -e 2>/dev/null | grep -m1 -x 'ubuntu.*'; }
+
+cmd=${1:-help}; shift || true
+force=""
+args=()
+for a in "$@"; do
+    case "$a" in -b|--binary) force=binary ;; -s|--source) force=source ;; *) args+=("$a") ;; esac
+done
+use=${force:-$mode}
+
+case "$cmd" in
+    install|i|add)
+        [[ ${#args[@]} -gt 0 ]] || { echo "usage: gpkg install PKG..." >&2; exit 1; }
+        if [[ $use == source ]]; then
+            say "Source mode: compiling ${args[*]} with gemerge"
+            exec sudo gemerge --ask "${args[@]}"
+        fi
+        say "Installing ${args[*]}"
+        exec aur -S --needed "${args[@]}" ;;
+    remove|rm|uninstall)
+        exec sudo pacman -Rns "${args[@]}" ;;
+    update|upgrade|up)
+        if [[ $use == source ]]; then
+            say "Refreshing repositories and PKGBUILD trees"
+            sudo gemerge --sync
+            say "Rebuilding updated packages from source"
+            sudo gemerge --update --verbose @world
+        else
+            say "Updating Arch + AUR packages"
+            aur -Syu
+        fi
+        if command -v brl >/dev/null; then
+            say "Updating Bedrock Linux"
+            sudo brl update || true
+            if s=$(ubuntu_stratum); then
+                say "Updating the $s stratum (apt)"
+                sudo strat -r "$s" apt-get update && sudo strat -r "$s" apt-get -y upgrade
+            fi
+        fi ;;
+    search|s) exec aur -Ss "${args[@]}" ;;
+    info) exec aur -Si "${args[@]}" ;;
+    apt)
+        s=$(ubuntu_stratum) || { echo "No Ubuntu stratum (Bedrock) is enabled" >&2; exit 1; }
+        exec sudo strat -r "$s" apt "${args[@]}" ;;
+    mode)
+        if [[ ${#args[@]} -eq 0 ]]; then echo "$mode"; exit 0; fi
+        exec sudo gos-sysconf PKG_MODE "${args[0]}" ;;
+    count-updates)
+        n=0
+        command -v checkupdates >/dev/null && n=$(checkupdates 2>/dev/null | wc -l)
+        command -v paru >/dev/null && n=$((n + $(paru -Qua 2>/dev/null | wc -l)))
+        [[ $n -gt 0 ]] && echo "$n" || echo "" ;;
+    help|-h|--help|*)
+        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+        echo; echo "${dim}current mode: $mode${rst}" ;;
+esac

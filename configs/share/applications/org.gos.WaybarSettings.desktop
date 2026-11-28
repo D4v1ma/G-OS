@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Panel Settings (Waybar)
+Comment=Change how the top panel looks and which modules it shows
+Exec=gos-waybar-settings
+Icon=gos-waybar-settings
+Categories=Settings;DesktopSettings;
+Keywords=waybar;panel;bar;
+StartupWMClass=org.gos.WaybarSettings

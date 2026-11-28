@@ -1,0 +1,55 @@
+# Added on top of archiso's releng package list.
+# --- G-OS tooling (from the local [gos] repo built by build.sh)
+gos-tools
+python-textual
+python-rich
+# --- live desktop
+niri
+xwayland-satellite
+xdg-desktop-portal-gnome
+xdg-desktop-portal-gtk
+waybar
+fuzzel
+mako
+swaybg
+swaylock
+polkit-gnome
+kitty
+foot
+fastfetch
+wl-clipboard
+grim
+slurp
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+networkmanager
+network-manager-applet
+wpa_supplicant
+bluez
+bluez-utils
+brightnessctl
+gtk4
+libadwaita
+python-gobject
+python-cairo
+inter-font
+ttf-jetbrains-mono-nerd
+noto-fonts
+noto-fonts-emoji
+papirus-icon-theme
+adwaita-icon-theme
+gnome-themes-extra
+qt6-wayland
+# --- installer needs
+arch-install-scripts
+gptfdisk
+parted
+cryptsetup
+btrfs-progs
+dosfstools
+e2fsprogs
+reflector
+expac
+terminus-font

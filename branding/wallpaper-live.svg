@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" width="3840" height="2160">
+<defs>
+<radialGradient id="bg" cx="50%" cy="42%" r="75%"><stop offset="0" stop-color="#241238"/><stop offset=".55" stop-color="#120a1f"/><stop offset="1" stop-color="#07040d"/></radialGradient>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#a855f7" stop-opacity=".45"/><stop offset="1" stop-color="#a855f7" stop-opacity="0"/></radialGradient>
+<linearGradient id="lg" x1="80" y1="70" x2="440" y2="450" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e9d5ff"/><stop offset=".45" stop-color="#a855f7"/><stop offset="1" stop-color="#6d28d9"/></linearGradient>
+<pattern id="dots" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="32" cy="32" r="2" fill="#a855f7" fill-opacity=".10"/></pattern>
+</defs>
+<rect width="3840" height="2160" fill="url(#bg)"/>
+<rect width="3840" height="2160" fill="url(#dots)"/>
+<ellipse cx="1920" cy="820" rx="900" ry="700" fill="url(#glow)"/>
+<g transform="translate(1920 820) scale(1.6) translate(-256 -256)">
+<path d="M369.1 142.9 A160 160 0 1 0 416 256 H272" fill="none" stroke="url(#lg)" stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="452" cy="80" r="24" fill="#c084fc"/></g>
+<text x="1920" y="1430" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="120" fill="#f3e8ff" letter-spacing="2">Welcome to G-OS</text>
+<text x="1920" y="1600" text-anchor="middle" font-family="Inter, sans-serif" font-size="74" fill="#d8b4fe">Type&#160;<tspan font-family="JetBrains Mono, monospace" font-weight="700" fill="#ffffff">installgos</tspan>&#160;in the terminal to start the G-OS install</text>
+<text x="1920" y="1760" text-anchor="middle" font-family="Inter, sans-serif" font-size="48" fill="#a78bca">Super + T opens a terminal  ·  Super + D opens the app launcher</text>
+</svg>

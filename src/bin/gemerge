@@ -1,0 +1,252 @@
+#!/bin/bash
+# gemerge — Gentoo-style "emerge" for Arch Linux packages.
+#
+# Builds Arch (and AUR) packages from their PKGBUILDs with the flags in
+# /etc/gos/make.conf, then installs them with pacman.  Dependencies come
+# as binaries unless --deep is given.
+#
+# usage: gemerge [options] PKG... | @world | @source
+#   -a, --ask         show the plan and ask before building
+#   -p, --pretend     only show the plan
+#   -v, --verbose     show build output
+#   -u, --update      only packages that have a newer version available
+#   -D, --deep        also compile missing dependencies from source
+#   -e, --emptytree   rebuild everything in the set, even if up to date
+#   -1, --oneshot     install as a dependency (not explicitly installed)
+#   -b, --binary      install with pacman instead (no compiling)
+#   -C, --unmerge     remove packages (pacman -Rns)
+#   -s, --search      search repos and AUR
+#       --sync        refresh pacman databases and cached PKGBUILD trees
+#       --depclean    remove orphaned dependencies
+#       --info        show the active build configuration
+#   -j N              override parallel make jobs
+#
+# sets:  @world  = explicitly installed packages      @source = packages gemerge built before
+# files: /etc/gos/make.conf  /etc/gos/package.env/<pkg>  /etc/gos/patches/<pkg>/*.patch
+#        /etc/gos/package.mask (always binary)          /var/lib/gemerge/world
+set -uo pipefail
+ORIG_ARGS=("$@")
+
+MAKECONF=/etc/gos/make.conf
+ENVDIR=/etc/gos/package.env
+PATCHDIR=/etc/gos/patches
+MASK=/etc/gos/package.mask
+SRC=/var/cache/gemerge/src
+PKGDEST=/var/cache/gemerge/packages
+STATE=/var/lib/gemerge
+BUILDUSER=gemerge
+
+P=$'\e[1;38;2;168;85;247m'; G=$'\e[1;32m'; Y=$'\e[1;33m'; R=$'\e[1;31m'; D=$'\e[2m'; N=$'\e[0m'
+say()  { printf '%s>>>%s %s\n' "$P" "$N" "$*"; }
+warn() { printf '%s * %s%s\n' "$Y" "$*" "$N" >&2; }
+die()  { printf '%s!!! %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
+
+ask=0 pretend=0 verbose=0 update=0 deep=0 empty=0 oneshot=0 binary=0 jobs=""
+action=build targets=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -a|--ask) ask=1 ;; -p|--pretend) pretend=1 ;; -v|--verbose) verbose=1 ;;
+        -u|--update) update=1 ;; -D|--deep) deep=1 ;; -N|--newuse) ;;  # accepted for muscle memory
+        -e|--emptytree) empty=1 ;; -1|--oneshot) oneshot=1 ;; -b|--binary) binary=1 ;;
+        -C|--unmerge) action=unmerge ;; -s|--search) action=search ;;
+        --sync) action=sync ;; --depclean) action=depclean ;; --info) action=info ;;
+        -j) jobs=$2; shift ;; -j*) jobs=${1#-j} ;;
+        -h|--help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -[a-zA-Z][a-zA-Z]*)  # combined short flags like -uDv / -av
+            flags=${1#-}; shift; # shellcheck disable=SC2046
+            set -- $(sed 's/./-& /g' <<<"$flags") "$@"; continue ;;
+        -*) die "unknown option $1" ;;
+        *) targets+=("$1") ;;
+    esac
+    shift
+done
+
+case $action in
+    search) exec paru -Ss "${targets[@]}" ;;
+    info)
+        echo "${P}make.conf${N} ($MAKECONF):"; grep -v '^\s*#' "$MAKECONF" 2>/dev/null | sed '/^$/d;s/^/  /'
+        echo "${P}masked (always binary)${N}:"; grep -v '^\s*#' "$MASK" 2>/dev/null | sed '/^$/d;s/^/  /'
+        echo "${P}built from source${N}: $(sort -u "$STATE/world" 2>/dev/null | tr '\n' ' ')"
+        exit 0 ;;
+esac
+[[ $EUID -eq 0 ]] || exec sudo "$0" "${ORIG_ARGS[@]}"
+
+mkdir -p "$SRC" "$PKGDEST" "$STATE"
+id "$BUILDUSER" >/dev/null 2>&1 || useradd -r -d "$STATE/home" -m -s /usr/bin/nologin "$BUILDUSER"
+chown -R "$BUILDUSER": "$SRC" "$PKGDEST" "$STATE/home"
+
+case $action in
+    unmerge) exec pacman -Rns "${targets[@]}" ;;
+    depclean) orphans=$(pacman -Qdtq); [[ -n $orphans ]] && exec pacman -Rns $orphans; echo "nothing to clean"; exit 0 ;;
+    sync)
+        pacman -Sy
+        for d in "$SRC"/*/; do
+            [[ -d $d/.git ]] && { printf '%s  sync%s %s\n' "$D" "$N" "$(basename "$d")"; runuser -u "$BUILDUSER" -- git -C "$d" pull -q --ff-only || warn "could not update $d"; }
+        done
+        exit 0 ;;
+esac
+
+[[ ${#targets[@]} -gt 0 ]] || die "nothing to merge (try: gemerge -av htop)"
+
+masked() {
+    local p=$1 pat
+    [[ -r $MASK ]] || return 1
+    while read -r pat; do
+        [[ -z $pat || $pat == \#* ]] && continue
+        # shellcheck disable=SC2053
+        [[ $p == $pat ]] && return 0
+    done < "$MASK"
+    return 1
+}
+
+# expand sets
+expanded=()
+for t in "${targets[@]}"; do
+    case $t in
+        @world)  mapfile -t -O "${#expanded[@]}" expanded < <(pacman -Qqe) ;;
+        @source) mapfile -t -O "${#expanded[@]}" expanded < <(sort -u "$STATE/world" 2>/dev/null) ;;
+        @*) die "unknown set $t" ;;
+        *) expanded+=("$t") ;;
+    esac
+done
+
+if [[ $update -eq 1 && $empty -eq 0 ]]; then
+    mapfile -t upd < <( { checkupdates 2>/dev/null | awk '{print $1}'; paru -Qua 2>/dev/null | awk '{print $1}'; } | sort -u)
+    filtered=()
+    for p in "${expanded[@]}"; do
+        if ! pacman -Qq "$p" >/dev/null 2>&1 || printf '%s\n' "${upd[@]}" | grep -qx "$p"; then filtered+=("$p"); fi
+    done
+    expanded=("${filtered[@]}")
+fi
+
+# classify
+plan_src=() plan_bin=()
+for p in "${expanded[@]}"; do
+    if [[ $binary -eq 1 ]] || masked "$p"; then plan_bin+=("$p"); else plan_src+=("$p"); fi
+done
+
+if [[ ${#plan_src[@]} -eq 0 && ${#plan_bin[@]} -eq 0 ]]; then say "Nothing to do."; exit 0; fi
+echo
+echo "These are the packages that would be merged, in order:"
+echo
+for p in "${plan_src[@]}"; do
+    v=$(pacman -Si "$p" 2>/dev/null | awk -F': ' '/^Version/{print $2; exit}')
+    origin=repo; [[ -z $v ]] && origin=AUR
+    inst=$(pacman -Q "$p" 2>/dev/null | awk '{print $2}')
+    tag="${G}N${N}"; [[ -n $inst ]] && tag="${Y}U${N}"; [[ -n $inst && $empty -eq 1 ]] && tag="${Y}R${N}"
+    printf '[%sebuild%s  %s ] %s%s%s %s%s%s %s\n' "$G" "$N" "$tag" "$P" "$p" "$N" "$D" "${v:-?}" "$N" "${D}($origin, compile)${N}"
+done
+for p in "${plan_bin[@]}"; do
+    printf '[%sbinary%s    ] %s %s\n' "$Y" "$N" "$p" "${D}(masked or --binary)${N}"
+done
+echo
+[[ $pretend -eq 1 ]] && exit 0
+if [[ $ask -eq 1 ]]; then
+    read -rp "Would you like to merge these packages? [Yes/No] " a
+    [[ ${a,,} == y* ]] || { echo "Quitting."; exit 0; }
+fi
+
+# ------------------------------------------------------------- build config
+build_conf() {
+    local pkg=$1
+    local out="$STATE/makepkg-$pkg.conf"
+    {
+        cat /etc/makepkg.conf
+        for f in /etc/makepkg.conf.d/*.conf; do [[ -r $f ]] && cat "$f"; done
+        echo "# ---- /etc/gos/make.conf"
+        [[ -r $MAKECONF ]] && cat "$MAKECONF"
+        [[ -r $ENVDIR/$pkg ]] && { echo "# ---- $ENVDIR/$pkg"; cat "$ENVDIR/$pkg"; }
+        [[ -n $jobs ]] && echo "MAKEFLAGS=\"-j$jobs\""
+        echo "PKGDEST=\"$PKGDEST\""
+    } > "$out"
+    chmod 644 "$out"
+    echo "$out"
+}
+
+fetch_tree() {
+    local pkg=$1 base dir
+    if base=$(expac -S '%e' "$pkg" 2>/dev/null | head -1) && [[ -n $base ]]; then
+        dir="$SRC/$base"
+        if [[ ! -d $dir/.git ]]; then
+            runuser -u "$BUILDUSER" -- git clone -q "https://gitlab.archlinux.org/archlinux/packaging/packages/${base}.git" "$dir" \
+                || return 1
+        fi
+    else
+        base=$pkg dir="$SRC/aur-$pkg"
+        if [[ ! -d $dir/.git ]]; then
+            runuser -u "$BUILDUSER" -- git clone -q "https://aur.archlinux.org/${pkg}.git" "$dir" || return 1
+            [[ -f $dir/PKGBUILD ]] || { rm -rf "$dir"; return 1; }
+        fi
+    fi
+    runuser -u "$BUILDUSER" -- git -C "$dir" reset -q --hard
+    runuser -u "$BUILDUSER" -- git -C "$dir" pull -q --ff-only 2>/dev/null || true
+    echo "$dir"
+}
+
+merge_one() {
+    local pkg=$1 depth=${2:-0} dir conf srcinfo deps missing d files
+    say "Emerging ${P}$pkg${N}"
+    dir=$(fetch_tree "$pkg") || { warn "no PKGBUILD found for $pkg — installing the binary"; pacman -S --needed --noconfirm "$pkg"; return; }
+    if [[ -d $PATCHDIR/$pkg ]]; then
+        for pt in "$PATCHDIR/$pkg"/*.patch; do
+            [[ -r $pt ]] || continue
+            say "  applying user patch $(basename "$pt")"
+            runuser -u "$BUILDUSER" -- patch -d "$dir" -p1 -N -s < "$pt" || die "patch $pt failed"
+        done
+    fi
+    srcinfo=$(cd "$dir" && runuser -u "$BUILDUSER" -- makepkg --printsrcinfo)
+    # PGP keys the sources are signed with
+    for k in $(awk -F' = ' '/validpgpkeys/{print $2}' <<<"$srcinfo"); do
+        runuser -u "$BUILDUSER" -- gpg --batch --recv-keys "$k" >/dev/null 2>&1 || warn "could not fetch key $k"
+    done
+    mapfile -t deps < <(awk -F' = ' '/^\t(make|check)?depends = /{print $2}' <<<"$srcinfo" | sort -u)
+    if [[ ${#deps[@]} -gt 0 ]]; then
+        mapfile -t missing < <(pacman -T "${deps[@]}" 2>/dev/null)
+        if [[ ${#missing[@]} -gt 0 ]]; then
+            if [[ $deep -eq 1 && $depth -lt 6 ]]; then
+                for d in "${missing[@]}"; do
+                    d=${d%%[<>=]*}
+                    if masked "$d" || ! pacman -Si "$d" >/dev/null 2>&1; then pacman -S --needed --noconfirm --asdeps "$d"
+                    else oneshot_save=$oneshot; oneshot=1; merge_one "$d" $((depth + 1)); oneshot=$oneshot_save; fi
+                done
+            else
+                say "  installing ${#missing[@]} build dependencies (binary)"
+                pacman -S --needed --noconfirm --asdeps "${missing[@]}" || die "could not install dependencies"
+            fi
+        fi
+    fi
+    conf=$(build_conf "$pkg")
+    local mkopts=(--config "$conf" --noconfirm --cleanbuild --force)
+    grep -q '^GEMERGE_CHECK=0' "$conf" && mkopts+=(--nocheck)
+    say "  compiling (log: $STATE/logs/$pkg.log)"
+    mkdir -p "$STATE/logs"; chown "$BUILDUSER": "$STATE/logs"
+    if [[ $verbose -eq 1 ]]; then
+        (cd "$dir" && runuser -u "$BUILDUSER" -- makepkg "${mkopts[@]}") 2>&1 | tee "$STATE/logs/$pkg.log"
+        rc=${PIPESTATUS[0]}
+    else
+        (cd "$dir" && runuser -u "$BUILDUSER" -- makepkg "${mkopts[@]}") > "$STATE/logs/$pkg.log" 2>&1
+        rc=$?
+    fi
+    [[ $rc -eq 0 ]] || { tail -n 30 "$STATE/logs/$pkg.log"; die "build of $pkg failed"; }
+    mapfile -t files < <(cd "$dir" && runuser -u "$BUILDUSER" -- makepkg --config "$conf" --packagelist)
+    install=()
+    for f in "${files[@]}"; do
+        [[ -f $f ]] || continue
+        n=$(pacman -Qqp "$f" 2>/dev/null)
+        if [[ $n == "$pkg" ]] || pacman -Qq "$n" >/dev/null 2>&1; then install+=("$f"); fi
+    done
+    [[ ${#install[@]} -gt 0 ]] || install=("${files[@]}")
+    local asdeps=(); [[ $oneshot -eq 1 ]] && asdeps=(--asdeps)
+    pacman -U --noconfirm "${asdeps[@]}" "${install[@]}" || die "install of $pkg failed"
+    echo "$pkg" >> "$STATE/world"; sort -u -o "$STATE/world" "$STATE/world"
+    printf '%s>>>%s %s%s%s merged %s\n' "$G" "$N" "$P" "$pkg" "$N" "${D}($(cd "$dir" && grep -m1 '^pkgver=' PKGBUILD | cut -d= -f2))${N}"
+}
+
+[[ ${#plan_bin[@]} -gt 0 ]] && { say "Installing binaries: ${plan_bin[*]}"; pacman -S --needed --noconfirm "${plan_bin[@]}"; }
+total=${#plan_src[@]} i=0
+for p in "${plan_src[@]}"; do
+    i=$((i + 1))
+    printf '%s>>> (%d of %d)%s\n' "$P" "$i" "$total" "$N"
+    merge_one "$p"
+done
+say "${G}All done.${N}"

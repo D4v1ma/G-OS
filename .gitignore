@@ -1,0 +1,7 @@
+/out/
+/work/
+packages/gos-tools/*.pkg.tar.zst
+packages/gos-tools/pkg/
+packages/gos-tools/src/
+__pycache__/
+*.pyc

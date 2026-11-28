@@ -1,0 +1,11 @@
+#!/bin/bash
+# gos-power-menu — small fuzzel power menu (Waybar power button)
+choice=$(printf '󰌾  Lock\n󰤄  Suspend\n󰍃  Log out\n󰜉  Restart\n󰐥  Shut down\n' |
+         fuzzel --dmenu --prompt "G-OS  " --lines 5 --width 22) || exit 0
+case "$choice" in
+    *Lock) swaylock -f -c 0b0614 ;;
+    *Suspend) systemctl suspend ;;
+    *"Log out") niri msg action quit --skip-confirmation ;;
+    *Restart) systemctl reboot ;;
+    *"Shut down") systemctl poweroff ;;
+esac

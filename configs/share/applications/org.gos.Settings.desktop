@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=G-OS Settings
+Comment=Wi-Fi, Bluetooth, sound, displays, appearance, updates and more
+Exec=gos-settings
+Icon=gos-settings
+Categories=Settings;System;
+Keywords=settings;preferences;control;system;wifi;bluetooth;
+StartupWMClass=org.gos.Settings

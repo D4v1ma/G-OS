@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Editor (Niri)
+Comment=Visually edit windows, gaps, colours, shortcuts and input
+Exec=gos-niri-editor
+Icon=gos-niri-editor
+Categories=Settings;DesktopSettings;
+Keywords=niri;keybindings;shortcuts;gaps;layout;
+StartupWMClass=org.gos.NiriEditor

@@ -1,0 +1,8 @@
+NAME="G-OS"
+PRETTY_NAME="G-OS"
+ID=gos
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;168;85;247"
+HOME_URL="https://github.com/D4v1ma/G-OS"
+LOGO=gos

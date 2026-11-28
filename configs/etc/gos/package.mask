@@ -1,0 +1,24 @@
+# Packages gemerge always installs as binaries (glob patterns, one per line).
+# Firmware, prebuilt proprietary apps and giants that take hours to compile.
+linux-firmware*
+*-bin
+*-ucode
+steam
+spotify
+nvidia*
+lib32-*
+chromium
+firefox
+thunderbird
+libreoffice*
+qt6-webengine
+qt5-webengine
+webkit2gtk*
+rust
+llvm*
+clang
+gcc
+gcc-libs
+glibc
+lib32-glibc
+gos-tools

@@ -1,0 +1,17 @@
+#!/bin/bash
+# gos-sysconf KEY VALUE — set a value in /etc/gos/gos.conf (called through pkexec by gos-settings)
+set -euo pipefail
+conf=/etc/gos/gos.conf
+key=$1 val=$2
+case "$key" in
+    TERMINAL) [[ "$val" =~ ^(kitty|foot)$ ]] || { echo "bad terminal" >&2; exit 1; } ;;
+    PKG_MODE) [[ "$val" =~ ^(binary|source)$ ]] || { echo "bad mode" >&2; exit 1; } ;;
+    AUR_HELPER) [[ "$val" =~ ^(paru)$ ]] || { echo "bad helper" >&2; exit 1; } ;;
+    *) echo "unknown key $key" >&2; exit 1 ;;
+esac
+mkdir -p /etc/gos; touch "$conf"
+if grep -q "^$key=" "$conf"; then sed -i "s|^$key=.*|$key=$val|" "$conf"; else echo "$key=$val" >> "$conf"; fi
+if [[ $key == TERMINAL ]]; then
+    if grep -q '^TERMINAL=' /etc/environment 2>/dev/null; then sed -i "s|^TERMINAL=.*|TERMINAL=$val|" /etc/environment
+    else echo "TERMINAL=$val" >> /etc/environment; fi
+fi

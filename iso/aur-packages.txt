@@ -1,0 +1,8 @@
+# AUR packages pre-built into the ISO's local [gos] repository (so installs need no
+# AUR compiling). Anything that fails to build here is built later by paru during install.
+paru-bin
+zen-browser-bin
+claude-code
+github-desktop-bin
+vesktop-bin
+spotify

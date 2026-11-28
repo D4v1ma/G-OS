@@ -1,0 +1,15 @@
+#!/bin/bash
+# installgos — start the G-OS installer from the live ISO.
+set -e
+if [[ ! -d /run/archiso ]] && [[ "$1" != "--dry-run" ]]; then
+    echo "installgos only runs from the G-OS live ISO. (Use 'installgos --dry-run' to try the menus.)" >&2
+    exit 1
+fi
+if ! ping -c1 -W3 archlinux.org >/dev/null 2>&1; then
+    printf '\e[38;2;251;191;36mNo internet connection.\e[0m The installer downloads packages.\n'
+    printf 'Connect with:  \e[1mnmtui\e[0m   (or Super+, → Wi-Fi in G-OS Settings)\n\n'
+    read -rp "Open nmtui now? [Y/n] " a
+    [[ "${a,,}" != n* ]] && nmtui
+fi
+gos-greet --logo-only 2>/dev/null || true
+exec gos-installer "$@"

@@ -1,0 +1,17 @@
+[Unit]
+Description=G-OS first boot: convert to Bedrock Linux
+Documentation=https://bedrocklinux.org
+ConditionPathExists=/etc/gos/bedrock.conf
+ConditionPathExists=!/bedrock
+Wants=network-online.target
+After=network-online.target
+Before=greetd.service display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gos/bedrock-setup hijack
+TimeoutStartSec=30min
+StandardOutput=journal+console
+
+[Install]
+WantedBy=multi-user.target

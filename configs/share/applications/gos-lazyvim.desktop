@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LazyVim
+Comment=Neovim with the LazyVim configuration
+Exec=sh -c '${TERMINAL:-kitty} -e nvim %F'
+Icon=nvim
+Terminal=false
+Categories=Utility;TextEditor;Development;
+MimeType=text/plain;text/x-script;

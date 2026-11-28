@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Netflix
+Comment=Watch Netflix (web app in Zen, with DRM enabled)
+Exec=gos-webapp netflix https://www.netflix.com
+Icon=applications-multimedia
+Categories=AudioVideo;Video;Player;
+StartupWMClass=gos-webapp-netflix

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>G-OS</title>
+  <defs>
+    <linearGradient id="g" x1="80" y1="70" x2="440" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e9d5ff"/>
+      <stop offset="0.45" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#6d28d9"/>
+    </linearGradient>
+  </defs>
+  <!-- One stroke: a 315° arc opening at the upper right, then the crossbar into the centre -->
+  <path d="M369.1 142.9 A160 160 0 1 0 416 256 H272" fill="none" stroke="url(#g)"
+        stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="452" cy="80" r="24" fill="#c084fc"/>
+</svg>

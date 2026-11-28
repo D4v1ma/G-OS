@@ -1,0 +1,3 @@
+d /var/lib/gemerge 0755 root root -
+d /var/lib/gemerge/home 0750 gemerge gemerge -
+d /var/cache/gemerge 0755 gemerge gemerge -

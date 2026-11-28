@@ -1,0 +1,4 @@
+#!/bin/sh
+# G-OS launcher for gos.niri.editor
+export PYTHONPATH="/usr/lib/gos/python${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m gos.niri.editor "$@"

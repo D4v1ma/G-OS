@@ -1,0 +1,4 @@
+#!/bin/sh
+# G-OS launcher for gos.waybar.editor
+export PYTHONPATH="/usr/lib/gos/python${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m gos.waybar.editor "$@"

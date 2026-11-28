@@ -1,0 +1,59 @@
+#!/bin/bash
+# /usr/lib/gos/bedrock-setup — turns an installed G-OS (Arch) into Bedrock Linux.
+#
+#   bedrock-setup hijack   download + run the Bedrock hijack installer, then reboot
+#   bedrock-setup strata   fetch the extra strata listed in /etc/gos/bedrock.conf
+#   bedrock-setup auto     whatever is still to do (used by the first-boot services)
+set -euo pipefail
+CONF=/etc/gos/bedrock.conf
+STATE=/var/lib/gos
+PINNED=0.7.31          # fallback if the GitHub API is unreachable
+ENABLE=1 STRATA="ubuntu" UBUNTU_RELEASE="noble" BEDROCK_VERSION=""
+# shellcheck source=/dev/null
+[[ -r $CONF ]] && . "$CONF"
+mkdir -p "$STATE"
+log() { echo "[gos-bedrock] $*"; }
+
+hijack() {
+    [[ -d /bedrock ]] && { log "already Bedrock"; return 0; }
+    local ver=$BEDROCK_VERSION
+    if [[ -z $ver ]]; then
+        ver=$(curl -fsSL --max-time 20 https://api.github.com/repos/bedrocklinux/bedrocklinux-userland/releases/latest \
+              | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1) || true
+        ver=${ver:-$PINNED}
+    fi
+    local url="https://github.com/bedrocklinux/bedrocklinux-userland/releases/download/${ver}/bedrock-linux-${ver}-x86_64.sh"
+    local tmp; tmp=$(mktemp -d)
+    log "downloading Bedrock Linux $ver"
+    curl -fL --retry 3 -o "$tmp/bedrock.sh" "$url"
+    # The hijack script is signed; it verifies its own embedded payload. Keep a copy for reference.
+    cp "$tmp/bedrock.sh" "$STATE/bedrock-linux-$ver.sh"
+    log "hijacking the installed system (this is not reversible)"
+    printf 'Not reversible!\n' | sh "$tmp/bedrock.sh" --hijack gos
+    touch "$STATE/bedrock-hijacked"
+    log "rebooting into Bedrock"
+    systemctl reboot
+}
+
+strata() {
+    [[ -d /bedrock ]] || { log "not Bedrock yet"; return 1; }
+    for s in $STRATA; do
+        if brl list -a 2>/dev/null | grep -qx "$s"; then log "$s already present"; continue; fi
+        case $s in
+            ubuntu) log "fetching Ubuntu $UBUNTU_RELEASE stratum"; brl fetch -r "$UBUNTU_RELEASE" -n ubuntu ubuntu ;;
+            *)      log "fetching $s stratum"; brl fetch "$s" ;;
+        esac
+    done
+    # pacman/paru/makepkg stay from the G-OS (arch) stratum; apt comes from ubuntu
+    touch "$STATE/bedrock-done"
+    log "strata ready: $(brl list | tr '\n' ' ')"
+}
+
+case "${1:-auto}" in
+    hijack) hijack ;;
+    strata) strata ;;
+    auto)
+        [[ $ENABLE == 1 ]] || exit 0
+        if [[ ! -d /bedrock ]]; then hijack; else strata; fi ;;
+    *) sed -n '2,7p' "$0"; exit 1 ;;
+esac

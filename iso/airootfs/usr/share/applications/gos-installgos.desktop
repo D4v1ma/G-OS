@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install G-OS
+Comment=Start the G-OS installer (same as typing installgos in a terminal)
+Exec=sh -c '${TERMINAL:-kitty} -e installgos'
+Icon=gos
+Categories=System;
+NoDisplay=false

@@ -1,0 +1,12 @@
+[Unit]
+Description=G-OS live session user
+Before=getty@tty1.service
+ConditionPathExists=/run/archiso
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gos/live-setup
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

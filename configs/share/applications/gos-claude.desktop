@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Claude
+Comment=Claude by Anthropic (web app). Claude Code is available as `claude` in the terminal.
+Exec=gos-webapp claude https://claude.ai
+Icon=internet-chat
+Categories=Network;Office;Development;
+StartupWMClass=gos-webapp-claude
+Actions=code;
+
+[Desktop Action code]
+Name=Claude Code (terminal)
+Exec=sh -c '${TERMINAL:-kitty} -e claude'

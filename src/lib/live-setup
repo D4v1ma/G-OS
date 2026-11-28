@@ -1,0 +1,31 @@
+#!/bin/bash
+# /usr/lib/gos/live-setup — creates the passwordless "gos" user of the live ISO.
+set -e
+if ! id gos >/dev/null 2>&1; then
+    useradd -m -G wheel,video,audio,input,storage -s /bin/bash gos
+    passwd -d gos
+fi
+echo 'gos ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/00-gos-live
+chmod 440 /etc/sudoers.d/00-gos-live
+home=/home/gos
+cp -rT /usr/share/gos/skel "$home"
+mkdir -p "$home/.config/gos" "$home/.config/niri"
+# live desktop: the "type installgos" wallpaper and a terminal opened right away
+PYTHONPATH=/usr/lib/gos/python python3 - <<'PY'
+import json
+from gos.niri import model
+cfg = model.default_config("kitty")
+cfg["startup"] = [s for s in cfg["startup"] if s[0] != "swaybg"]
+cfg["startup"] += [["swaybg", "-m", "fill", "-i", "/usr/share/gos/wallpaper-live.png"],
+                   ["/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"],
+                   ["kitty", "--class", "org.gos.LiveTerminal"]]
+cfg["appearance"]["hide_hotkey_overlay"] = True
+# the first terminal floats in the top-left corner so the wallpaper message stays readable
+cfg["window_rules"].append({"match_app_id": "^org\\.gos\\.LiveTerminal$", "open_floating": True, "raw": [
+    "default-column-width { fixed 960; }", "default-window-height { fixed 560; }",
+    'default-floating-position x=40 y=70 relative-to="top-left"']})
+open("/home/gos/.config/gos/niri.json", "w").write(json.dumps(cfg, indent=2))
+open("/home/gos/.config/niri/config.kdl", "w").write(model.render(cfg))
+PY
+PYTHONPATH=/usr/lib/gos/python python3 -m gos.waybar.editor --render /nonexistent "$home/.config/waybar"
+chown -R gos: "$home"

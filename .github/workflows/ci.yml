@@ -1,0 +1,21 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install textual shellcheck-py
+      - name: Python syntax + unit tests
+        run: make check
+      - name: Shellcheck
+        run: shellcheck -S warning build.sh src/bin/gemerge src/bin/gpkg src/bin/gos-greet src/bin/installgos src/bin/gos-sysconf src/bin/gos-webapp src/bin/gos-power-menu src/lib/bedrock-setup src/lib/live-setup
+      - name: Validate generated Niri configs with niri's own parser
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libinput-dev libudev-dev libxkbcommon-dev pkg-config
+          git clone -q --depth 1 https://github.com/YaLTeR/niri /tmp/niri
+          mkdir -p /tmp/niri/niri-config/examples && cp tests/niri_validate.rs /tmp/niri/niri-config/examples/validate.rs
+          (cd /tmp/niri && cargo build -q --release -p niri-config --example validate)
+          NIRI_VALIDATE=/tmp/niri/target/release/examples/validate python3 tests/run.py

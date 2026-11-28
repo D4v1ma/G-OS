@@ -1,0 +1,8 @@
+Per-package build settings for gemerge. Create a file named after the package
+with makepkg.conf variables, e.g. /etc/gos/package.env/mpv:
+
+    CFLAGS="$CFLAGS -O3"
+    GEMERGE_CHECK=0
+
+User patches go in /etc/gos/patches/<package>/*.patch (applied to the PKGBUILD
+directory with patch -p1, so they can change the PKGBUILD or add source patches).

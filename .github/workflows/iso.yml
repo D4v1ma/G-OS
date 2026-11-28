@@ -1,0 +1,28 @@
+name: Build ISO
+on:
+  workflow_dispatch:
+    inputs:
+      aur:
+        description: "Pre-build AUR apps into the ISO"
+        type: boolean
+        default: true
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - run: pacman -Syu --noconfirm --needed archiso base-devel git librsvg python sudo
+      - uses: actions/checkout@v4
+      - name: Build user (makepkg refuses root)
+        run: |
+          useradd -m builder && echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          chown -R builder: "$GITHUB_WORKSPACE"
+          sudo -u builder git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Build
+        run: sudo -u builder sudo ./build.sh ${{ inputs.aur && '' || '--no-aur' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: g-os-iso
+          path: out/*.iso

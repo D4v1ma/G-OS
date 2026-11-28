@@ -1,0 +1,12 @@
+#!/bin/bash
+# gos-greet — the purple G shown whenever a terminal opens (+ system info via fastfetch).
+#   --logo-only   just the logo        --force   ignore the "disabled" flag
+flag="${XDG_CONFIG_HOME:-$HOME/.config}/gos/no-greeting"
+[[ "$1" != "--force" && "$1" != "--logo-only" && -e "$flag" ]] && exit 0
+logo=/usr/share/gos/logo.ansi
+if [[ "$1" == "--logo-only" ]] || ! command -v fastfetch >/dev/null; then
+    [[ -r $logo ]] && cat "$logo"
+    printf '  \e[1;38;2;192;132;252mG-OS\e[0m  \e[2m%s\e[0m\n\n' "$(uname -r)"
+    exit 0
+fi
+exec fastfetch --config /usr/share/gos/fastfetch.jsonc

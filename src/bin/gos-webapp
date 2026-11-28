@@ -1,0 +1,20 @@
+#!/bin/bash
+# gos-webapp NAME URL — open a site as an "app" in its own Zen window/profile.
+name=$1 url=$2
+profile="${XDG_DATA_HOME:-$HOME/.local/share}/gos/webapps/$name"
+mkdir -p "$profile"
+if [[ ! -e "$profile/user.js" ]]; then
+    # DRM (Widevine) for Netflix/Spotify-web, no first-run pages, compact UI
+    cat > "$profile/user.js" <<'JS'
+user_pref("media.eme.enabled", true);
+user_pref("media.gmp-widevinecdm.enabled", true);
+user_pref("media.gmp-widevinecdm.visible", true);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("zen.welcome-screen.seen", true);
+JS
+fi
+for b in zen-browser zen firefox; do
+    command -v "$b" >/dev/null && exec "$b" --profile "$profile" --no-remote --class "gos-webapp-$name" --new-window "$url"
+done
+exec xdg-open "$url"
