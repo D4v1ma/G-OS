@@ -89,6 +89,7 @@ mkdir -p "$wants/multi-user.target.wants"
 ln -sf /usr/lib/systemd/system/NetworkManager.service "$wants/multi-user.target.wants/NetworkManager.service"
 ln -sf /usr/lib/systemd/system/bluetooth.service "$wants/multi-user.target.wants/bluetooth.service"
 ln -sf /usr/lib/systemd/system/gos-live-setup.service "$wants/multi-user.target.wants/gos-live-setup.service"
+ln -sf /usr/lib/systemd/system/gos-diag.service "$wants/multi-user.target.wants/gos-diag.service"
 # identity + boot menu branding
 sed -i -e 's/^iso_name=.*/iso_name="g-os"/' \
        -e 's/^iso_label=.*/iso_label="GOS_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"/' \

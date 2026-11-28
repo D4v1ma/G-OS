@@ -1,0 +1,15 @@
+#!/bin/bash
+# /usr/lib/gos/diag — boot diagnostics for automated tests. Enabled by the kernel
+# option gos.diag; prints the desktop's state to the serial console after boot.
+sleep "${1:-100}"
+{
+    echo "=====GOS-DIAG-BEGIN====="
+    echo "== processes"; ps -eo user,pcpu,args | grep -E "niri|cage|gos-session|kitty|swaybg|waybar|bash -l" | grep -v grep
+    echo "== /dev/dri"; ls -l /dev/dri
+    echo "== sessions"; loginctl list-sessions --no-pager
+    echo "== gos-session.log"; cat /run/user/*/gos-session.log 2>/dev/null
+    echo "== eglinfo (as gos)"; runuser -u gos -- eglinfo -B -p gbm 2>&1 | grep -iE "driver|renderer|version" | head -8
+    echo "== user journal"; journalctl -b --no-pager -o short-monotonic _UID=1000 | grep -v "output offset" | tail -70
+    echo "== failed units"; systemctl --failed --no-pager
+    echo "=====GOS-DIAG-END====="
+} > /dev/ttyS0 2>&1

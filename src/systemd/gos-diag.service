@@ -1,0 +1,11 @@
+[Unit]
+Description=G-OS boot diagnostics (kernel option gos.diag)
+ConditionKernelCommandLine=gos.diag
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gos/diag 100
+
+[Install]
+WantedBy=multi-user.target

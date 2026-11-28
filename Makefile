@@ -14,7 +14,7 @@ install:
 	cp -r src/gos $(LIBGOS)/python/
 	find $(LIBGOS)/python -name '__pycache__' -prune -exec rm -rf {} +
 	for b in $(BIN); do install -m755 src/bin/$$b $(DESTDIR)$(PREFIX)/bin/$$b; done
-	install -m755 src/lib/bedrock-setup src/lib/live-setup $(LIBGOS)/
+	install -m755 src/lib/bedrock-setup src/lib/live-setup src/lib/diag $(LIBGOS)/
 	install -Dm644 -t $(DESTDIR)$(PREFIX)/lib/systemd/system src/systemd/*.service
 	install -Dm644 packages/gos-tools/gemerge.sysusers $(DESTDIR)$(PREFIX)/lib/sysusers.d/gemerge.conf
 	install -Dm644 packages/gos-tools/gemerge.tmpfiles $(DESTDIR)$(PREFIX)/lib/tmpfiles.d/gemerge.conf
