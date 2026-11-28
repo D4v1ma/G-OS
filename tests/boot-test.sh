@@ -15,7 +15,7 @@ qemu-system-x86_64 -machine q35 -accel "$accel" -cpu max -smp 4 -m 6G \
     -append "archisobasedir=arch archisolabel=$label console=tty0 console=ttyS0,115200" \
     -drive file="$iso",media=cdrom,readonly=on -device virtio-vga -display none \
     -netdev user,id=n0 -device virtio-net,netdev=n0 \
-    -serial file:"$out/serial.log" -monitor unix:"$out/mon.sock",server,nowait &
+    -chardev socket,id=s0,path="$out/serial.sock",server=on,wait=off,logfile="$out/serial.log" -serial chardev:s0 -monitor unix:"$out/mon.sock",server,nowait &
 qpid=$!
 trap 'kill $qpid 2>/dev/null' EXIT
 start=$(date +%s); n=0
@@ -48,5 +48,14 @@ PY
         exit 0
     fi
 done
-echo "FAIL: no desktop after ${limit}s"; tail -n 40 "$out/serial.log" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g'
+echo "FAIL: no desktop after ${limit}s"
+echo "---- diagnostics (root on the serial console) ----"
+python3 "$(dirname "$0")/serial_cmd.py" "$out/serial.sock" "$out/serial.log" '
+  echo "== processes"; ps -eo user,pcpu,args | grep -E "niri|cage|gos-session|bash -l|kitty|swaybg|waybar" | grep -v grep;
+  echo "== /dev/dri"; ls -l /dev/dri;
+  echo "== sessions"; loginctl list-sessions --no-pager;
+  echo "== gos-session.log"; cat /run/user/1000/gos-session.log /tmp/gos-session.log 2>/dev/null;
+  echo "== eglinfo"; sudo -u gos eglinfo -B -p gbm 2>&1 | head -20;
+  echo "== user journal"; journalctl -b --no-pager -o short-monotonic _UID=1000 | grep -v "output offset" | tail -80;
+  echo "== failed units"; systemctl --failed --no-pager' 240
 exit 1
