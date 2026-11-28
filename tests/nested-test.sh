@@ -25,8 +25,7 @@ try() {
     fi
     grep -v "output offset" "/tmp/$name.log" | tail -25
 }
-base=(env WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1)
-try cage-swrast-session "${base[@]}" cage -s -- env LIBGL_ALWAYS_SOFTWARE=1 niri --session
-try cage-swrast "${base[@]}" cage -s -- env LIBGL_ALWAYS_SOFTWARE=1 niri
-try cage-plain "${base[@]}" cage -s -- niri
+# the real launcher, forced onto the software path, with cage's headless backend
+install -m755 src/bin/gos-session /usr/local/bin/gos-session
+try gos-session env WLR_BACKENDS=headless GOS_FORCE_SOFTWARE=1 gos-session
 exit $rc_all
