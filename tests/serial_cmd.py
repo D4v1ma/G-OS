@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""tests/serial_cmd.py SOCKET LOG 'command' [timeout] — log in as root on the VM's
-serial console (archiso root has no password) and print a command's output."""
+"""tests/serial_cmd.py SOCKET LOG 'command' [timeout] — run a command on a VM serial
+console (a root debug shell, or a getty where root has no password) and print its output."""
 import os, re, socket, sys, time, uuid
 
 sock_path, log, cmd = sys.argv[1], sys.argv[2], sys.argv[3]
