@@ -1,0 +1,13 @@
+name: Nested session test
+# Checks the software-rendering fallback (niri nested in cage) in an Arch container.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["src/bin/gos-session", "tests/nested-test.sh", "src/gos/niri/**"]
+jobs:
+  nested:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/nested-test.sh
