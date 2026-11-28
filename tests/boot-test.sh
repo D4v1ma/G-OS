@@ -15,7 +15,7 @@ qemu-system-x86_64 -machine q35 -accel "$accel" -cpu max -smp 4 -m 6G \
     -append "archisobasedir=arch archisolabel=$label console=tty0 console=ttyS0,115200" \
     -drive file="$iso",media=cdrom,readonly=on -device virtio-vga -display none \
     -netdev user,id=n0 -device virtio-net,netdev=n0 \
-    -chardev socket,id=s0,path="$out/serial.sock",server=on,wait=off,logfile="$out/serial.log" -serial chardev:s0 -monitor unix:"$out/mon.sock",server,nowait &
+    -chardev "socket,id=s0,path=$out/serial.sock,server=on,wait=off,logfile=$out/serial.log" -serial chardev:s0 -monitor unix:"$out/mon.sock",server,nowait &
 qpid=$!
 trap 'kill $qpid 2>/dev/null' EXIT
 start=$(date +%s); n=0
