@@ -215,7 +215,7 @@ class Installer:
         self.aur_pending = [p for p in aur if p not in prebuilt]
         repo += [p for p in aur if p in prebuilt]
         repo = self._available(repo)
-        self.sh(["pacstrap", "-K", "-C", PACMAN_CONF_SRC, MNT, *repo])
+        self.sh(["pacstrap", "-K", "-C", PACMAN_CONF_SRC, MNT, "--noprogressbar", *repo])
         self.sh(f"genfstab -U {MNT} >> {MNT}/etc/fstab")
 
     def configure(self):
