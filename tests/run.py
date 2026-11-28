@@ -119,6 +119,9 @@ class Installer(unittest.TestCase):
         self.assertIn("Choose a disk", InstallConfig().problems())
         c = self.cfg(bootloader="grub")
         self.assertEqual(c.problems(), [])
+        c = self.cfg(bootloader="grub", disk_gb=10)
+        self.assertTrue(any("too small" in p for p in c.problems()))
+        self.assertEqual(self.cfg(bootloader="grub", disk_gb=64).problems(), [])
 
     def test_packages(self):
         repo, aur = self.cfg(terminal="foot").packages("amd", "amd")

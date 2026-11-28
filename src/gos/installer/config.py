@@ -58,6 +58,7 @@ class InstallConfig:
     timezone: str = "UTC"
     mirror_country: str = ""                 # "" = worldwide
     disk: str = ""                            # /dev/... or "manual" (pre-mounted at /mnt)
+    disk_gb: float = 0                        # size of the chosen disk (0 = unknown / manual)
     filesystem: str = "btrfs"
     encrypt: bool = False
     encrypt_password: str = ""
@@ -88,6 +89,9 @@ class InstallConfig:
         p = []
         if not self.disk:
             p.append("Choose a disk")
+        elif self.disk != "manual" and 0 < self.disk_gb < self.min_disk_gb():
+            p.append(f"The disk is too small: {self.disk_gb:.0f} GB, G-OS with these apps needs "
+                     f"at least {self.min_disk_gb()} GB")
         if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", self.username or ""):
             p.append("Create a user account (lowercase name)")
         if not self.password:
@@ -99,6 +103,13 @@ class InstallConfig:
         if self.bootloader == "systemd-boot" and not Path("/sys/firmware/efi").exists():
             p.append("systemd-boot needs UEFI: this machine booted in BIOS mode, choose GRUB")
         return p
+
+    def min_disk_gb(self) -> int:
+        """Rough space needed: base system + desktop, plus the heavy apps, plus headroom
+        for the package cache (downloads are kept until the install finishes)."""
+        heavy = {"steam": 2, "spotify": 1, "zen": 1, "vesktop": 1, "github": 1, "claude": 1,
+                 "dolphin": 1, "vlc": 1, "lazyvim": 1}
+        return 16 + sum(heavy.get(a, 0) for a in self.apps)
 
     def packages(self, gpu_vendor: str, cpu_vendor: str):
         repo = list(BASE_PACKAGES) + [self.kernel, f"{self.kernel}-headers", self.terminal]

@@ -23,8 +23,8 @@ class InstallError(RuntimeError):
     pass
 
 
-def list_disks():
-    """Return [(path, label)] of installable disks, excluding the live medium."""
+def list_disks(with_size=False):
+    """Return [(path, label)] (or [(path, label, gb)]) of installable disks, excluding the live medium."""
     try:
         data = json.loads(subprocess.run(["lsblk", "-J", "-d", "-b", "-o", "NAME,PATH,SIZE,MODEL,TYPE,TRAN,RO"],
                                          capture_output=True, text=True).stdout or "{}")
@@ -39,7 +39,8 @@ def list_disks():
         if live and d["name"] == live:
             continue
         gb = int(d.get("size") or 0) / 1e9
-        out.append((d["path"], f"{d['path']}  {gb:,.0f} GB  {(d.get('model') or '').strip()}  {d.get('tran') or ''}".rstrip()))
+        label = f"{d['path']}  {gb:,.0f} GB  {(d.get('model') or '').strip()}  {d.get('tran') or ''}".rstrip()
+        out.append((d["path"], label, gb) if with_size else (d["path"], label))
     return out
 
 

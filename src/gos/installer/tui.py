@@ -446,9 +446,15 @@ class Installer(App):
                     filterable=True)
 
     def edit_disk(self):
-        disks = backend.list_disks()
-        opts = [(p, lbl) for p, lbl in disks] + [("manual", "Manual — I mounted the target at /mnt myself")]
-        self.choose("Install to which disk?  (it will be erased)", opts, "disk")
+        disks = backend.list_disks(with_size=True)
+        need = self.cfg.min_disk_gb()
+        sizes = {p: gb for p, _l, gb in disks}
+        opts = [(p, lbl + ("" if gb >= need else f"   ⚠ too small, needs {need} GB")) for p, lbl, gb in disks]
+        opts.append(("manual", "Manual — I mounted the target at /mnt myself"))
+
+        def after(v):
+            self.cfg.disk_gb = sizes.get(v, 0)
+        self.choose(f"Install to which disk?  (it will be erased · G-OS needs {need} GB+)", opts, "disk", after=after)
 
     def edit_filesystem(self):
         self.choose("Filesystem", [("btrfs", "btrfs (compression, subvolumes)"), ("ext4", "ext4")], "filesystem")
