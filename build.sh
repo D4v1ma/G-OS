@@ -25,20 +25,25 @@ die()  { printf '\e[1;31merror:\e[0m %s\n' "$*" >&2; exit 1; }
 command -v mkarchiso >/dev/null || die "install archiso first: pacman -S archiso"
 [[ -d /usr/share/archiso/configs/releng ]] || die "archiso releng profile not found"
 BUILDER=$SUDO_USER
+# no -debug split packages (they would only bloat the ISO's local repo)
 as_builder() { sudo -u "$BUILDER" -H "$@"; }
+MKCONF=$WORK/makepkg.conf
 
 step "Preparing work directory"
 rm -rf "$PROFILE" "$WORK/archiso"
 mkdir -p "$WORK" "$REPO" "$OUT"
 chown "$BUILDER": "$WORK" "$REPO"
 cp -r /usr/share/archiso/configs/releng "$PROFILE"
+{ cat /etc/makepkg.conf; for f in /etc/makepkg.conf.d/*.conf; do [[ -r $f ]] && cat "$f"; done
+  echo 'OPTIONS=(!debug "${OPTIONS[@]}")'; } > "$MKCONF"
+chmod 644 "$MKCONF"
 
 step "Regenerating branding assets"
 if command -v rsvg-convert >/dev/null; then as_builder make -s assets; fi
 
 step "Building gos-tools"
 as_builder rm -f packages/gos-tools/*.pkg.tar.zst
-(cd packages/gos-tools && as_builder makepkg -f --nodeps --noconfirm)
+(cd packages/gos-tools && as_builder makepkg --config "$MKCONF" -f --nodeps --noconfirm)
 cp packages/gos-tools/*.pkg.tar.zst "$REPO/"
 
 if [[ $NO_AUR -eq 0 ]]; then
@@ -51,8 +56,8 @@ if [[ $NO_AUR -eq 0 ]]; then
         for k in $(cd "$d" && as_builder makepkg --printsrcinfo | awk -F' = ' '/validpgpkeys/{print $2}'); do
             as_builder gpg --batch --recv-keys "$k" >/dev/null 2>&1 || true
         done
-        if (cd "$d" && as_builder makepkg -s --noconfirm --needed -f); then
-            cp "$d"/*.pkg.tar.zst "$REPO/"
+        if (cd "$d" && as_builder makepkg --config "$MKCONF" -s --noconfirm --needed -f); then
+            find "$d" -maxdepth 1 -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec cp {} "$REPO/" \;
         else
             echo "  !! $pkg failed to build — it will be built by paru at install time"
         fi

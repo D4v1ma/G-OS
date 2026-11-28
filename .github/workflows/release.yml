@@ -1,0 +1,62 @@
+name: Publish release
+# Publishes the ISO from a finished "Build ISO" run as a GitHub Release.
+# Release assets are limited to 2 GiB, so the ISO is split into parts.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run ID of the Build ISO workflow to publish"
+        required: true
+      tag:
+        description: "Release tag (e.g. v2026.11.28)"
+        required: true
+      prerelease:
+        description: "Mark as pre-release"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: g-os-iso
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: iso
+      - name: Split + checksum
+        run: |
+          cd iso
+          iso=$(ls *.iso)
+          sha256sum "$iso" > "$iso.sha256"
+          split -b 1900M -d -a 2 "$iso" "$iso.part"
+          rm "$iso"
+          sha256sum "$iso".part* >> SHA256SUMS
+          cat "$iso.sha256" >> SHA256SUMS
+          ls -la
+          echo "ISO=$iso" >> "$GITHUB_ENV"
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > notes.md <<NOTES
+          First G-OS live/install ISO, built by [Build ISO run ${{ inputs.run_id }}](https://github.com/${{ github.repository }}/actions/runs/${{ inputs.run_id }}).
+
+          **The ISO is split in parts** (GitHub limits release files to 2 GiB). Download every \`.part\` file, then join them:
+
+          \`\`\`bash
+          cat ${ISO}.part* > ${ISO}
+          sha256sum -c ${ISO}.sha256
+          \`\`\`
+
+          On Windows (cmd): \`copy /b ${ISO}.part00 + ${ISO}.part01 ${ISO}\`
+
+          Boot it, then type \`installgos\` in the terminal.
+          NOTES
+          gh release create "${{ inputs.tag }}" iso/* \
+            --repo "${{ github.repository }}" --target main \
+            --title "G-OS ${{ inputs.tag }}" --notes-file notes.md \
+            ${{ inputs.prerelease && '--prerelease' || '' }}
