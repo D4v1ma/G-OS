@@ -21,7 +21,7 @@ jobs:
           chown -R builder: "$GITHUB_WORKSPACE"
           sudo -u builder git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Build
-        run: sudo -u builder sudo ./build.sh ${{ inputs.aur && '' || '--no-aur' }}
+        run: sudo -u builder sudo ./build.sh ${{ !inputs.aur && '--no-aur' || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: g-os-iso
