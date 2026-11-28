@@ -236,6 +236,9 @@ def render(cfg: dict) -> str:
     L.append("    mouse {")
     L.append(f"        accel-speed {num(i['mouse_accel_speed'])}")
     L.append("    }")
+    # Super stays the modifier even when niri runs nested (the cage software fallback)
+    L.append('    mod-key "Super"')
+    L.append('    mod-key-nested "Super"')
     if i["focus_follows_mouse"]:
         L.append("    focus-follows-mouse max-scroll-amount=\"0%\"")
     if i["warp_mouse_to_focus"]:

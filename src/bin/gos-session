@@ -1,0 +1,31 @@
+#!/bin/bash
+# gos-session — start the G-OS desktop (tty1 autologin on the live ISO, greetd when installed).
+#
+# niri needs a hardware-accelerated GPU when it drives the screen itself: it refuses
+# software renderers (llvmpipe). VMs without 3D acceleration only have llvmpipe, so
+# there niri runs nested inside cage, which can draw the screen in software (pixman).
+#   GOS_FORCE_SOFTWARE=1 gos-session   always use the fallback
+log="${XDG_RUNTIME_DIR:-/tmp}/gos-session.log"
+export GOS_SESSION=1
+
+software=0
+reason=""
+if [[ ${GOS_FORCE_SOFTWARE:-0} == 1 ]]; then
+    software=1 reason="GOS_FORCE_SOFTWARE=1"
+elif command -v eglinfo >/dev/null; then
+    info=$(timeout 30 eglinfo -B -p gbm 2>/dev/null)
+    if [[ -z $info ]]; then
+        software=1 reason="no EGL/GBM device"
+    elif grep -qiE 'llvmpipe|softpipe|swrast' <<<"$info"; then
+        software=1 reason="only a software renderer ($(grep -m1 -oiE 'llvmpipe|softpipe|swrast' <<<"$info"))"
+    fi
+fi
+
+if [[ $software == 0 ]]; then
+    echo "$(date) gos-session: GPU acceleration available, starting niri" >> "$log"
+    exec niri-session
+fi
+
+echo "$(date) gos-session: $reason -> niri nested in cage (software rendering)" >> "$log"
+export WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 GOS_SOFTWARE_RENDERING=1
+exec cage -s -- niri --session

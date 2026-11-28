@@ -51,10 +51,13 @@ def detect_vendor():
         cpu = "intel" if "GenuineIntel" in info else "amd" if "AuthenticAMD" in info else "other"
     except OSError:
         pass
-    lspci = subprocess.run(["sh", "-c", "lspci 2>/dev/null | grep -Ei 'vga|3d|display'"],
-                           capture_output=True, text=True).stdout.lower()
-    gpu = "nvidia" if "nvidia" in lspci else "amd" if ("amd" in lspci or "ati " in lspci) else \
-        "intel" if "intel" in lspci else "generic"
+    # display controllers (PCI class 03xx) by vendor ID — names like "VMware SVGA" or
+    # "VirtualBox Graphics Adapter" must not be mistaken for a real GPU vendor
+    ids = subprocess.run(["sh", "-c", "lspci -n 2>/dev/null | awk '$2 ~ /^03/ {print $3}'"],
+                         capture_output=True, text=True).stdout.split()
+    vendors = {i.split(":")[0].lower() for i in ids}
+    gpu = "nvidia" if "10de" in vendors else "amd" if "1002" in vendors else \
+        "intel" if "8086" in vendors else "generic"
     return gpu, cpu
 
 
@@ -323,7 +326,7 @@ class Installer:
         self.write("/etc/greetd/config.toml",
                    "[terminal]\nvt = 1\n\n[default_session]\n"
                    "command = \"tuigreet --time --remember --asterisks --greeting 'Welcome to G-OS' "
-                   "--theme 'border=magenta;title=magenta;prompt=magenta;action=magenta' --cmd niri-session\"\n"
+                   "--theme 'border=magenta;title=magenta;prompt=magenta;action=magenta' --cmd gos-session\"\n"
                    "user = \"greeter\"\n")
         self.write("/etc/environment", f"TERMINAL={c.terminal}\nEDITOR=nvim\nVISUAL=nvim\n")
         services = ["NetworkManager", "bluetooth", "greetd", "power-profiles-daemon", "fstrim.timer",

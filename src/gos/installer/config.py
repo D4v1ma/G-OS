@@ -34,7 +34,7 @@ BASE_PACKAGES = [
     "greetd", "greetd-tuigreet", "wl-clipboard", "grim", "slurp", "xdg-user-dirs", "xdg-utils",
     "qt5-wayland", "qt6-wayland", "gnome-themes-extra", "adwaita-icon-theme", "papirus-icon-theme",
     "inter-font", "ttf-jetbrains-mono-nerd", "noto-fonts", "noto-fonts-emoji", "noto-fonts-cjk",
-    "fastfetch", "gnome-keyring",
+    "fastfetch", "gnome-keyring", "cage", "mesa-utils",
     # G-OS tooling runtime
     "python", "python-gobject", "python-cairo", "gtk4", "libadwaita",
     "gos-tools",

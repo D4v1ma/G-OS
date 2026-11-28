@@ -6,7 +6,7 @@ SHARE   := $(DESTDIR)$(PREFIX)/share
 LIBGOS  := $(DESTDIR)$(PREFIX)/lib/gos
 
 BIN := gos-settings gos-niri-editor gos-waybar-settings gos-installer installgos gos-greet \
-       gos-sysconf gos-power-menu gos-webapp gpkg gemerge
+       gos-sysconf gos-power-menu gos-webapp gpkg gemerge gos-session
 
 .PHONY: install check test assets
 install:

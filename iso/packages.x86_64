@@ -5,6 +5,8 @@ python-textual
 python-rich
 # --- live desktop
 niri
+cage
+mesa-utils
 xwayland-satellite
 xdg-desktop-portal-gnome
 xdg-desktop-portal-gtk

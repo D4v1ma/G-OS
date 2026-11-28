@@ -9,7 +9,7 @@ url="https://github.com/D4v1ma/G-OS"
 license=('GPL-3.0-or-later')
 depends=('python' 'python-gobject' 'python-cairo' 'gtk4' 'libadwaita' 'niri' 'waybar' 'swaybg'
          'fuzzel' 'fastfetch' 'pacman-contrib' 'expac' 'devtools' 'git' 'polkit' 'networkmanager'
-         'xdg-utils' 'bash')
+         'xdg-utils' 'bash' 'cage' 'mesa-utils')
 optdepends=('python-textual: installer (live ISO only)'
             'paru: AUR access for gpkg/gemerge'
             'kitty: terminal' 'foot: terminal'
