@@ -146,9 +146,9 @@ tests/run.py         unit tests; also checks the generated KDL with niri's real 
 This is a first, working foundation, not a finished distribution.
 
 * **Checked:** the unit tests, a dry run of the installer, the GUI apps (rendered headless), shellcheck on every script, and the generated Niri configs against niri's own parser.
-* **Not yet checked:** a full ISO build and a real install. They need an Arch host or the Build ISO workflow.
+* **Also checked:** full ISO builds in CI with a QEMU boot test, and a real install in VirtualBox.
 * AUR package names (`zen-browser-bin`, `vesktop-bin`, `github-desktop-bin`, `claude-code`, `spotify`) and `vlc-plugins-all` can change upstream. The installer skips any repo package that no longer exists instead of failing.
-* Bedrock rewrites `/etc/os-release` to its own after the hijack. G-OS branding stays in fastfetch, the boot menu and the apps.
+* After the Bedrock hijack, G-OS writes its own `/bedrock/etc/os-release` (and again after each `brl update`), so `fastfetch`, `hostnamectl` and others report **G-OS**. Bedrock's init-selection menu is skipped: the bootloader passes `bedrock_init=gos:/sbin/init`.
 
 ## License
 
