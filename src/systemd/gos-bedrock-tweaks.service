@@ -1,0 +1,12 @@
+[Unit]
+Description=G-OS: Bedrock adjustments (no init menu, G-OS os-release)
+ConditionPathExists=/bedrock
+After=local-fs.target
+Before=greetd.service display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gos/bedrock-setup tweak
+
+[Install]
+WantedBy=multi-user.target

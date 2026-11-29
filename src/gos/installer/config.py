@@ -14,7 +14,10 @@ APPS = {
     "netflix":  ("Netflix", [], [], "Netflix web-app launcher (opens in Zen with DRM enabled)"),
     "mpv":      ("mpv", ["mpv"], [], "Minimal video player"),
     "vlc":      ("VLC", ["vlc", "vlc-plugins-all"], [], "VLC media player"),
-    "steam":    ("Steam", ["steam"], [], "Valve's game store (multilib, with 32-bit drivers)"),
+    "steam":    ("Steam + gaming tools",
+                 ["steam", "gamemode", "lib32-gamemode", "gamescope", "mangohud", "lib32-mangohud",
+                  "vulkan-icd-loader", "lib32-vulkan-icd-loader"], [],
+                 "Steam, Proton, GameMode, Gamescope and the MangoHud overlay"),
     "vesktop":  ("Vesktop", [], ["vesktop-bin"], "Discord client with Vencord, works on Wayland"),
     "dolphin":  ("Dolphin", ["dolphin", "kio-extras", "ffmpegthumbs", "ark", "breeze", "breeze-icons"], [],
                  "KDE file manager"),
@@ -34,7 +37,7 @@ BASE_PACKAGES = [
     "greetd", "greetd-tuigreet", "wl-clipboard", "grim", "slurp", "xdg-user-dirs", "xdg-utils",
     "qt5-wayland", "qt6-wayland", "gnome-themes-extra", "adwaita-icon-theme", "papirus-icon-theme",
     "inter-font", "ttf-jetbrains-mono-nerd", "noto-fonts", "noto-fonts-emoji", "noto-fonts-cjk",
-    "fastfetch", "gnome-keyring", "cage", "mesa-utils",
+    "fastfetch", "gnome-keyring", "cage", "mesa-utils", "libnotify",
     # G-OS tooling runtime
     "python", "python-gobject", "python-cairo", "gtk4", "libadwaita",
     "gos-tools",
@@ -64,7 +67,7 @@ class InstallConfig:
     encrypt_password: str = ""
     swap: str = "zram"
     bootloader: str = "systemd-boot"
-    kernel: str = "linux"
+    kernel: str = "linux-gos"
     hostname: str = "g-os"
     username: str = ""
     password: str = ""
@@ -113,6 +116,8 @@ class InstallConfig:
 
     def packages(self, gpu_vendor: str, cpu_vendor: str):
         repo = list(BASE_PACKAGES) + [self.kernel, f"{self.kernel}-headers", self.terminal]
+        if self.kernel == "linux-gos":
+            repo += ["linux", "linux-headers"]      # stock Arch kernel as a fallback boot entry
         aur = list(BASE_AUR)
         if self.bootloader == "grub":
             repo += ["grub", "efibootmgr", "os-prober"]

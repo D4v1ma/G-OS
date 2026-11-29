@@ -42,6 +42,20 @@
 
 Useful shortcuts: `Super+T` terminal · `Super+D` launcher · `Super+,` settings · `Super+O` overview · `Super+Shift+/` all shortcuts.
 
+## Kernel and gaming
+
+* **linux-gos** is the default kernel. It is Arch's `linux-zen` packaging with G-OS settings on top
+  (`packages/linux-gos/`): full preemption, 1000 Hz, `ntsync` for Wine/Proton, BBR, THP on request, `-O3`,
+  no debug info. CI builds it (1–2 h, then cached) and publishes it with `gos-tools` to the online `[gos]`
+  repository, so installed systems get kernel updates with `gpkg update`. The stock Arch `linux` kernel is
+  installed alongside as a fallback boot entry.
+* **Steam + gaming tools:** Steam, GameMode, Gamescope, MangoHud (with a G-OS theme), 32-bit Vulkan drivers,
+  gaming sysctls (`vm.max_map_count`, no split-lock penalty), `/dev/ntsync` access, and Niri window rules
+  that open Steam games fullscreen with variable refresh rate. **Settings → Gaming** sets MangoHud/Proton
+  options for every game and installs Proton-GE.
+* Games need a real GPU: in a VM without 3D acceleration G-OS falls back to software rendering, which works for
+  the desktop but not for games.
+
 ## Packages: `gpkg`, `paru` and `gemerge`
 
 ```bash

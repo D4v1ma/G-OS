@@ -530,7 +530,7 @@ def build_gui(args):
             for name in detected:
                 if name not in known:
                     outs.append({"name": name, "enabled": True, "scale": 1.0, "mode": "",
-                                 "transform": "normal", "position": ""})
+                                 "transform": "normal", "position": "", "vrr": True})
             g = ui.group("Monitors", "Detected from the running niri session. Unlisted monitors use automatic settings.")
             if not outs:
                 g.add(Adw.ActionRow(title="No monitors detected",
@@ -550,6 +550,9 @@ def build_gui(args):
                 tr = ["normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", "flipped-270"]
                 exp.add_row(ui.combo_row("Rotation", o, "transform", tr, self.changed))
                 exp.add_row(ui.entry_row("Position x,y (blank = auto)", o, "position", self.changed))
+                o.setdefault("vrr", True)
+                exp.add_row(ui.switch_row("Variable refresh rate for games", o, "vrr", self.changed,
+                                          "FreeSync / G-Sync while a game is fullscreen (needs a VRR monitor)"))
                 exp.add_suffix(ui.icon_button("user-trash-symbolic", "Forget",
                                               lambda n=idx: (outs.pop(n), self.changed(), self.rebuild())))
                 g.add(exp)
@@ -593,6 +596,7 @@ def build_gui(args):
                 exp.add_row(ui.switch_row("Open floating", r, "open_floating", self.changed))
                 exp.add_row(ui.switch_row("Open maximized", r, "open_maximized", self.changed))
                 exp.add_row(ui.switch_row("Open fullscreen", r, "open_fullscreen", self.changed))
+                exp.add_row(ui.switch_row("Variable refresh rate", r, "vrr", self.changed))
                 r.setdefault("opacity", 1.0)
                 exp.add_row(ui.spin_row("Opacity", r, "opacity", 0.1, 1, 0.05, self.changed, digits=2))
                 exp.add_suffix(ui.icon_button("user-trash-symbolic", "Delete",

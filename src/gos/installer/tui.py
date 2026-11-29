@@ -70,7 +70,9 @@ HELP = {
     "encrypt": "Full-disk encryption with LUKS2. You type the passphrase at every boot.",
     "swap": "zram gives compressed swap in RAM; no swap partition needed.",
     "bootloader": "systemd-boot is simple and fast (UEFI only). GRUB also works on old BIOS machines.",
-    "kernel": "linux: latest stable. linux-zen: tuned for desktops and gaming. linux-lts: long-term support.",
+    "kernel": "linux-gos: the G-OS kernel, built on the zen patch set and tuned for low latency and gaming "
+              "(the stock Arch kernel is installed next to it as a fallback boot entry). "
+              "linux: stock Arch. linux-lts: long-term support.",
     "hostname": "This computer's name on the network.",
     "user": "Your account. It can use sudo (administrator).",
     "root": "Leave empty to lock the root account (recommended: use sudo).",
@@ -477,7 +479,9 @@ class Installer(App):
                     "bootloader")
 
     def edit_kernel(self):
-        self.choose("Kernel", [("linux", "linux"), ("linux-zen", "linux-zen"), ("linux-lts", "linux-lts")], "kernel")
+        self.choose("Kernel", [("linux-gos", "linux-gos — G-OS kernel: zen patches, 1000 Hz, ntsync, BBR (recommended)"),
+                               ("linux", "linux — stock Arch kernel"),
+                               ("linux-zen", "linux-zen"), ("linux-lts", "linux-lts — long-term support")], "kernel")
 
     def edit_hostname(self):
         def done(v):

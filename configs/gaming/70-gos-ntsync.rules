@@ -1,0 +1,2 @@
+# Let the logged-in user's games open /dev/ntsync
+KERNEL=="ntsync", MODE="0660", TAG+="uaccess"

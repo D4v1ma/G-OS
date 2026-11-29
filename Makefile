@@ -14,7 +14,14 @@ install:
 	cp -r src/gos $(LIBGOS)/python/
 	find $(LIBGOS)/python -name '__pycache__' -prune -exec rm -rf {} +
 	for b in $(BIN); do install -m755 src/bin/$$b $(DESTDIR)$(PREFIX)/bin/$$b; done
-	install -m755 src/lib/bedrock-setup src/lib/live-setup src/lib/diag $(LIBGOS)/
+	install -m755 src/lib/bedrock-setup src/lib/live-setup src/lib/diag src/lib/bootloader-update $(LIBGOS)/
+	install -Dm644 configs/hooks/95-gos-bootloader.hook $(SHARE)/libalpm/hooks/95-gos-bootloader.hook
+	# gaming: sysctl, ntsync module + device access
+	install -Dm644 configs/gaming/99-gos-gaming.conf $(DESTDIR)$(PREFIX)/lib/sysctl.d/99-gos-gaming.conf
+	install -Dm644 configs/gaming/gos-ntsync.conf $(DESTDIR)$(PREFIX)/lib/modules-load.d/gos-ntsync.conf
+	install -Dm644 configs/gaming/70-gos-ntsync.rules $(DESTDIR)$(PREFIX)/lib/udev/rules.d/70-gos-ntsync.rules
+	# system-wide fastfetch config (plain `fastfetch` shows G-OS, not the Bedrock/Arch defaults)
+	install -Dm644 configs/share/fastfetch/fastfetch.jsonc $(DESTDIR)/etc/xdg/fastfetch/config.jsonc
 	install -Dm644 -t $(DESTDIR)$(PREFIX)/lib/systemd/system src/systemd/*.service
 	install -Dm644 packages/gos-tools/gemerge.sysusers $(DESTDIR)$(PREFIX)/lib/sysusers.d/gemerge.conf
 	install -Dm644 packages/gos-tools/gemerge.tmpfiles $(DESTDIR)$(PREFIX)/lib/tmpfiles.d/gemerge.conf

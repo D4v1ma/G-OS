@@ -155,6 +155,9 @@ DEFAULT = {
         {"match_app_id": "^org\\.gos\\.", "open_floating": True},
         {"match_app_id": "^pavucontrol$", "open_floating": True},
         {"match_title": "^Picture-in-Picture$", "open_floating": True},
+        # games started by Steam/Proton (X11 class steam_app_<id>): fullscreen + adaptive sync
+        {"match_app_id": "^steam_app_", "open_fullscreen": True, "vrr": True},
+        {"match_app_id": "^gamescope$", "open_fullscreen": True, "vrr": True},
     ],
     "extra_kdl": "",
 }
@@ -257,6 +260,9 @@ def render(cfg: dict) -> str:
             if o.get("mode"):
                 L.append(f"    mode {q(o['mode'])}")
             L.append(f"    scale {num(o.get('scale', 1))}")
+            if o.get("vrr"):
+                # adaptive sync only while a window with the vrr rule (games) is on screen
+                L.append("    variable-refresh-rate on-demand=true")
             if o.get("transform", "normal") != "normal":
                 L.append(f"    transform {q(o['transform'])}")
             if o.get("position"):
@@ -368,6 +374,8 @@ def render(cfg: dict) -> str:
             L.append("    open-maximized true")
         if r.get("open_fullscreen"):
             L.append("    open-fullscreen true")
+        if r.get("vrr"):
+            L.append("    variable-refresh-rate true")
         if r.get("opacity") not in (None, "", 1, 1.0):
             L.append(f"    opacity {num(r['opacity'])}")
         if r.get("default_width"):

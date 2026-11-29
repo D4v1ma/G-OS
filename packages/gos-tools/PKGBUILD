@@ -9,14 +9,15 @@ url="https://github.com/D4v1ma/G-OS"
 license=('GPL-3.0-or-later')
 depends=('python' 'python-gobject' 'python-cairo' 'gtk4' 'libadwaita' 'niri' 'waybar' 'swaybg'
          'fuzzel' 'fastfetch' 'pacman-contrib' 'expac' 'devtools' 'git' 'polkit' 'networkmanager'
-         'xdg-utils' 'bash' 'cage' 'mesa-utils')
+         'xdg-utils' 'bash' 'cage' 'mesa-utils' 'libnotify')
 optdepends=('python-textual: installer (live ISO only)'
+            'gamemode: performance mode while gaming' 'mangohud: in-game overlay'
             'paru: AUR access for gpkg/gemerge'
             'kitty: terminal' 'foot: terminal'
             'zen-browser-bin: web apps (Netflix, Claude)'
             'blueman: Bluetooth pairing' 'pavucontrol: audio mixer'
             'power-profiles-daemon: power modes')
-backup=('etc/gos/gos.conf' 'etc/gos/make.conf' 'etc/gos/package.mask')
+backup=('etc/gos/gos.conf' 'etc/gos/make.conf' 'etc/gos/package.mask' 'etc/xdg/fastfetch/config.jsonc')
 install=gos-tools.install
 
 pkgver() {

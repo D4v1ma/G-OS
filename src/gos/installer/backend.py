@@ -16,7 +16,8 @@ from .config import CONSOLE_KEYMAP, XKB_LAYOUT, InstallConfig
 
 MNT = "/mnt"
 LIVE_REPO = "/opt/gos-repo"
-PACMAN_CONF_SRC = "/usr/share/gos/pacman.conf"
+PACMAN_CONF_SRC = "/usr/share/gos/pacman.conf"       # becomes the installed system's pacman.conf
+INSTALL_CONF = "/tmp/gos-install/pacman.conf"         # same, but [gos] served from the ISO
 
 
 class InstallError(RuntimeError):
@@ -134,11 +135,18 @@ class Installer:
         self.progress(1.0, "Done")
 
     def prepare(self):
+        # install from the ISO's local [gos] repo (pre-built AUR apps + kernel); the installed
+        # system later updates [gos] from the online repo in PACMAN_CONF_SRC
+        conf = Path(PACMAN_CONF_SRC).read_text() if Path(PACMAN_CONF_SRC).exists() else ""
+        conf = re.sub(r"(\[gos\][^\[]*?)Server = \S+", rf"\1Server = file://{LIVE_REPO}", conf, flags=re.S)
+        if not self.dry:
+            Path(INSTALL_CONF).parent.mkdir(parents=True, exist_ok=True)
+            Path(INSTALL_CONF).write_text(conf)
         self.sh(["timedatectl", "set-ntp", "true"], check=False)
         if self.cfg.mirror_country:
             self.sh(["reflector", "--country", self.cfg.mirror_country, "--protocol", "https", "--latest", "15",
                      "--sort", "rate", "--save", "/etc/pacman.d/mirrorlist"], check=False)
-        self.sh(["pacman", "-Sy", "--noconfirm", "--config", PACMAN_CONF_SRC], check=False)
+        self.sh(["pacman", "-Sy", "--noconfirm", "--config", INSTALL_CONF], check=False)
         self.sh(["pacman-key", "--init"], check=False)
         self.sh(["pacman-key", "--populate", "archlinux"], check=False)
 
@@ -192,24 +200,27 @@ class Installer:
         if self.esp_dev:
             self.sh(["mount", "--mkdir", "-o", "umask=0077", self.esp_dev, f"{MNT}/boot"])
 
-    def _available(self, pkgs):
+    def _available(self, pkgs, quiet=False):
         """Drop packages the configured repos do not have (logged), so one renamed
         package cannot abort the whole install."""
         if self.dry:
             return pkgs
         ok = []
         for p in pkgs:
-            r = subprocess.run(["pacman", "--config", PACMAN_CONF_SRC, "-Sp", "--print-format", "%n", p],
+            r = subprocess.run(["pacman", "--config", INSTALL_CONF, "-Sp", "--print-format", "%n", p],
                                capture_output=True, text=True)
             if r.returncode == 0:
                 ok.append(p)
-            else:
+            elif not quiet:
                 self.log(f"[yellow]warning:[/] package {p} not found in the repositories, skipping")
         return ok
 
     def pacstrap(self):
         gpu, cpu = detect_vendor()
         self.log(f"Detected CPU: {cpu}, GPU: {gpu}")
+        if self.cfg.kernel == "linux-gos" and not self.dry and not self._available(["linux-gos"], quiet=True):
+            self.log("[yellow]warning:[/] the G-OS kernel is not on this ISO, installing the stock Arch kernel")
+            self.cfg.kernel = "linux"
         repo, aur = self.cfg.packages(gpu, cpu)
         # AUR packages that were pre-built into the ISO's local repo install like normal packages
         prebuilt = set()
@@ -219,15 +230,13 @@ class Installer:
         self.aur_pending = [p for p in aur if p not in prebuilt]
         repo += [p for p in aur if p in prebuilt]
         repo = self._available(repo)
-        self.sh(["pacstrap", "-K", "-C", PACMAN_CONF_SRC, MNT, "--noprogressbar", *repo])
+        self.sh(["pacstrap", "-K", "-C", INSTALL_CONF, MNT, "--noprogressbar", *repo])
         self.sh(f"genfstab -U {MNT} >> {MNT}/etc/fstab")
 
     def configure(self):
         c = self.cfg
         if not self.dry:
             shutil.copy(PACMAN_CONF_SRC, f"{MNT}/etc/pacman.conf")
-            if Path(LIVE_REPO).is_dir():
-                shutil.copytree(LIVE_REPO, f"{MNT}{LIVE_REPO}", dirs_exist_ok=True)
             shutil.copy("/etc/pacman.d/mirrorlist", f"{MNT}/etc/pacman.d/mirrorlist")
         self.chroot(f"ln -sf /usr/share/zoneinfo/{shlex.quote(c.timezone)} /etc/localtime && hwclock --systohc")
         self.chroot(f"sed -i 's/^#\\(en_US.UTF-8 UTF-8\\)/\\1/; s/^#\\({re.escape(c.locale)} UTF-8\\)/\\1/' /etc/locale.gen && locale-gen")
@@ -263,19 +272,20 @@ class Installer:
             root = f"root=UUID={uuid}"
         flags = " rootflags=subvol=@" if c.filesystem == "btrfs" else ""
         nv = " nvidia_drm.modeset=1" if "nvidia" in (c.gpu, detect_vendor()[0]) else ""
-        return f"{root}{flags} rw quiet splash loglevel=3{nv}"
+        # once Bedrock is set up, boot its "gos" stratum's systemd without the init menu
+        br = " bedrock_init=gos:/sbin/init" if c.bedrock else ""
+        return f"{root}{flags} rw quiet splash loglevel=3{nv}{br}"
 
     def bootloader(self):
         c = self.cfg
         k = c.kernel
         if c.bootloader == "systemd-boot":
             self.chroot("bootctl install")
-            self.write("/boot/loader/loader.conf", "default gos.conf\ntimeout 3\nconsole-mode max\neditor no\n")
-            opts = self._cmdline()
-            self.write("/boot/loader/entries/gos.conf",
-                       f"title   G-OS\nlinux   /vmlinuz-{k}\ninitrd  /initramfs-{k}.img\noptions {opts}\n")
-            self.write("/boot/loader/entries/gos-fallback.conf",
-                       f"title   G-OS (fallback initramfs)\nlinux   /vmlinuz-{k}\ninitrd  /initramfs-{k}-fallback.img\noptions {opts}\n")
+            self.write("/boot/loader/loader.conf", f"default gos-{k}.conf\ntimeout 3\nconsole-mode max\neditor no\n")
+            self.write("/etc/gos/kernel-cmdline", self._cmdline() + "\n")
+            # writes /boot/loader/entries/gos-<kernel>.conf for every installed kernel,
+            # G-OS kernel first; also run by a pacman hook whenever a kernel changes
+            self.chroot("/usr/lib/gos/bootloader-update")
         else:
             opts = self._cmdline()
             self.chroot("sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=\"G-OS\"/' /etc/default/grub")
@@ -288,13 +298,15 @@ class Installer:
                 self.chroot("grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=G-OS")
             else:
                 self.chroot(f"grub-install --target=i386-pc {shlex.quote(c.disk)}")
-            self.chroot("grub-mkconfig -o /boot/grub/grub.cfg")
+            self.write("/etc/gos/kernel-cmdline", opts + "\n")
+            self.chroot("/usr/lib/gos/bootloader-update")
 
     def user(self):
         c = self.cfg
         u = shlex.quote(c.username)
         self.chroot(f"useradd -m -G wheel,video,audio,input,storage -s /bin/bash {u}")
         self.sh(["arch-chroot", MNT, "chpasswd"], input=f"{c.username}:{c.password}\n")
+        self.chroot(f"getent group gamemode >/dev/null && usermod -aG gamemode {u} || true")
         self.write("/etc/sudoers.d/10-wheel", "%wheel ALL=(ALL:ALL) ALL\n", 0o440)
         # temporary: lets paru/makepkg run unattended during the install, removed in finish()
         self.write("/etc/sudoers.d/99-gos-installer", f"{c.username} ALL=(ALL:ALL) NOPASSWD: ALL\n", 0o440)
@@ -332,7 +344,7 @@ class Installer:
         services = ["NetworkManager", "bluetooth", "greetd", "power-profiles-daemon", "fstrim.timer",
                     "reflector.timer", "systemd-timesyncd"]
         if c.bedrock:
-            services += ["gos-bedrock-hijack.service", "gos-bedrock-strata.service"]
+            services += ["gos-bedrock-hijack.service", "gos-bedrock-strata.service", "gos-bedrock-tweaks.service"]
         self.chroot("systemctl enable " + " ".join(services), check=False)
         if "lazyvim" in c.apps:
             self.as_user("rm -rf ~/.config/nvim && git clone --depth 1 https://github.com/LazyVim/starter ~/.config/nvim "

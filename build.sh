@@ -44,7 +44,24 @@ if command -v rsvg-convert >/dev/null; then as_builder make -s assets; fi
 step "Building gos-tools"
 as_builder rm -f packages/gos-tools/*.pkg.tar.zst
 (cd packages/gos-tools && as_builder makepkg --config "$MKCONF" -f --nodeps --noconfirm)
+rm -f "$REPO"/gos-tools-*.pkg.tar.zst "$REPO"/linux-gos-*.pkg.tar.zst
 cp packages/gos-tools/*.pkg.tar.zst "$REPO/"
+
+# packages built elsewhere (the G-OS kernel, built by CI or packages/linux-gos/build.sh)
+if compgen -G "packages/prebuilt/*.pkg.tar.zst" >/dev/null; then
+    step "Adding pre-built packages: $(cd packages/prebuilt && echo *.pkg.tar.zst)"
+    cp packages/prebuilt/*.pkg.tar.zst "$REPO/"
+else
+    echo "  (no packages/prebuilt — the ISO will offer the stock Arch kernels only)"
+fi
+
+# the online [gos] repo only carries what G-OS itself builds; AUR apps update through paru
+rm -rf "$OUT/repo"; mkdir -p "$OUT/repo"
+cp "$REPO"/gos-tools-*.pkg.tar.zst "$OUT/repo/"
+compgen -G "$REPO/linux-gos-*.pkg.tar.zst" >/dev/null && cp "$REPO"/linux-gos-*.pkg.tar.zst "$OUT/repo/"
+repo-add -q "$OUT/repo/gos.db.tar.gz" "$OUT/repo"/*.pkg.tar.zst
+# release assets cannot be symlinks: store the databases under the names pacman requests
+for f in gos.db gos.files; do rm -f "$OUT/repo/$f"; cp "$OUT/repo/$f.tar.gz" "$OUT/repo/$f"; done
 
 if [[ $NO_AUR -eq 0 ]]; then
     step "Building AUR packages"

@@ -2,5 +2,13 @@ post_install() {
     # brand the system (relative link so it also resolves inside archiso's airootfs)
     ln -sf ../usr/lib/gos/os-release /etc/os-release
     gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+    # gaming sysctls + ntsync without waiting for a reboot (ignored in chroots/ISO builds)
+    sysctl --system >/dev/null 2>&1 || true
+    modprobe ntsync 2>/dev/null || true
+    if [ -d /bedrock ]; then
+        # Bedrock systems: G-OS identity + no init menu, now and at every boot
+        systemctl enable gos-bedrock-tweaks.service >/dev/null 2>&1 || true
+        /usr/lib/gos/bedrock-setup tweak || true
+    fi
 }
 post_upgrade() { post_install; }

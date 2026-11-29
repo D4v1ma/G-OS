@@ -3,6 +3,8 @@
 #
 #   bedrock-setup hijack   download + run the Bedrock hijack installer, then reboot
 #   bedrock-setup strata   fetch the extra strata listed in /etc/gos/bedrock.conf
+#   bedrock-setup tweak    G-OS adjustments to Bedrock: boot straight into G-OS (no init
+#                          menu) and report the system as G-OS (run at every boot)
 #   bedrock-setup auto     whatever is still to do (used by the first-boot services)
 set -euo pipefail
 CONF=/etc/gos/bedrock.conf
@@ -31,8 +33,53 @@ hijack() {
     log "hijacking the installed system (this is not reversible)"
     printf 'Not reversible!\n' | sh "$tmp/bedrock.sh" --hijack gos
     touch "$STATE/bedrock-hijacked"
+    tweak gos
     log "rebooting into Bedrock"
     systemctl reboot
+}
+
+# G-OS identity for /etc/os-release (Bedrock links it to /bedrock/etc/os-release and a
+# Bedrock update writes its own back, hence re-applied at every boot)
+write_os_release() {
+    local f=/bedrock/etc/os-release brv=""
+    [[ -r /bedrock/etc/bedrock-release ]] && brv=$(sed 's/^Bedrock Linux //' /bedrock/etc/bedrock-release)
+    cat > "$f.gos" <<OSR
+NAME="G-OS"
+PRETTY_NAME="G-OS"
+ID=gos
+ID_LIKE="arch bedrock"
+BUILD_ID=rolling
+VARIANT="Bedrock Linux ${brv}"
+VARIANT_ID=bedrock
+ANSI_COLOR="38;2;168;85;247"
+HOME_URL="https://github.com/D4v1ma/G-OS"
+LOGO=gos
+OSR
+    if ! cmp -s "$f.gos" "$f"; then mv "$f.gos" "$f"; log "os-release set to G-OS"; else rm -f "$f.gos"; fi
+}
+
+tweak() {
+    [[ -d /bedrock ]] || return 0
+    local name=${1:-}
+    if [[ -z $name ]]; then
+        name=$(readlink /bedrock/strata/hijacked 2>/dev/null || true); name=${name##*/}
+        name=${name:-gos}
+    fi
+    local init="$name:/sbin/init" conf=/bedrock/etc/bedrock.conf
+    # 1. Bedrock's init menu: default to G-OS's systemd and don't wait for input
+    if [[ -w $conf ]]; then
+        sed -i -e "/^\[init\]/,/^\[/ s|^timeout[[:space:]]*=.*|timeout = 0|" \
+               -e "/^\[init\]/,/^\[/ s|^default[[:space:]]*=.*|default = $init|" "$conf"
+    fi
+    # 2. ...and skip the menu entirely: bedrock_init= on the kernel command line
+    [[ -r /etc/gos/kernel-cmdline ]] || /usr/lib/gos/bootloader-update >/dev/null 2>&1 || true
+    if [[ -r /etc/gos/kernel-cmdline ]] && ! grep -q "bedrock_init=$init" /etc/gos/kernel-cmdline; then
+        sed -i -e 's/ *bedrock_init=[^ ]*//' -e "s|\$| bedrock_init=$init|" /etc/gos/kernel-cmdline
+        /usr/lib/gos/bootloader-update
+        log "boot entries now start $init directly"
+    fi
+    # 3. report the system as G-OS
+    write_os_release
 }
 
 strata() {
@@ -52,8 +99,9 @@ strata() {
 case "${1:-auto}" in
     hijack) hijack ;;
     strata) strata ;;
+    tweak) tweak "${2:-}" ;;
     auto)
         [[ $ENABLE == 1 ]] || exit 0
         if [[ ! -d /bedrock ]]; then hijack; else strata; fi ;;
-    *) sed -n '2,7p' "$0"; exit 1 ;;
+    *) sed -n '2,9p' "$0"; exit 1 ;;
 esac

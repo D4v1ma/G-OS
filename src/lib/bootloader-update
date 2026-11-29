@@ -1,0 +1,59 @@
+#!/bin/bash
+# /usr/lib/gos/bootloader-update — keep one boot entry per installed kernel, with the
+# G-OS kernel (linux-gos) as the default. Run by the installer and by a pacman hook
+# whenever a kernel is installed, upgraded or removed.
+#   kernel options come from /etc/gos/kernel-cmdline
+set -uo pipefail
+CMDLINE_FILE=/etc/gos/kernel-cmdline
+ENTRIES=/boot/loader/entries
+order=(linux-gos linux linux-zen linux-lts)
+
+installed=()
+for k in "${order[@]}"; do [[ -f /boot/vmlinuz-$k ]] && installed+=("$k"); done
+for f in /boot/vmlinuz-*; do
+    [[ -f $f ]] || continue
+    k=${f#/boot/vmlinuz-}
+    [[ " ${installed[*]} " == *" $k "* ]] || installed+=("$k")
+done
+[[ ${#installed[@]} -gt 0 ]] || { echo "bootloader-update: no kernels in /boot"; exit 0; }
+
+title_of() { [[ $1 == linux-gos ]] && echo "G-OS" || echo "G-OS (${1#linux-} kernel)" | sed 's/(linux kernel)/(stock Arch kernel)/'; }
+
+if [[ -f /boot/loader/loader.conf ]]; then
+    # systemd-boot
+    opts=""
+    [[ -r $CMDLINE_FILE ]] && opts=$(<"$CMDLINE_FILE")
+    if [[ -z $opts ]]; then   # systems installed before kernel-cmdline existed
+        opts=$(grep -h '^options' "$ENTRIES"/gos*.conf 2>/dev/null | head -1 | sed 's/^options[[:space:]]*//')
+        [[ -n $opts ]] && { mkdir -p /etc/gos; echo "$opts" > "$CMDLINE_FILE"; }
+    fi
+    [[ -n $opts ]] || { echo "bootloader-update: no kernel options known, not touching entries"; exit 0; }
+    mkdir -p "$ENTRIES"
+    for k in "${installed[@]}"; do
+        printf 'title   %s\nlinux   /vmlinuz-%s\ninitrd  /initramfs-%s.img\noptions %s\n' \
+            "$(title_of "$k")" "$k" "$k" "$opts" > "$ENTRIES/gos-$k.conf"
+    done
+    # entries for kernels that are gone, and the pre-1.0 names (gos.conf / gos-fallback.conf)
+    for e in "$ENTRIES"/gos*.conf; do
+        [[ -f $e ]] || continue
+        k=$(basename "$e" .conf); k=${k#gos-}
+        [[ -f /boot/vmlinuz-$k ]] || rm -f "$e"
+    done
+    default="gos-${installed[0]}.conf"
+    if grep -q '^default' /boot/loader/loader.conf; then
+        sed -i "s/^default.*/default $default/" /boot/loader/loader.conf
+    else
+        echo "default $default" >> /boot/loader/loader.conf
+    fi
+    echo "bootloader-update: systemd-boot entries for ${installed[*]} (default ${installed[0]})"
+elif [[ -d /boot/grub ]] && command -v grub-mkconfig >/dev/null; then
+    g=/etc/default/grub
+    if [[ -r $CMDLINE_FILE ]]; then
+        extra=$(sed 's/.* rw //' "$CMDLINE_FILE")    # everything after root=... rw
+        sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"$extra\"|" "$g"
+    fi
+    sed -i '/^GRUB_TOP_LEVEL=/d' "$g"
+    echo "GRUB_TOP_LEVEL=\"/boot/vmlinuz-${installed[0]}\"" >> "$g"
+    grub-mkconfig -o /boot/grub/grub.cfg
+    echo "bootloader-update: GRUB menu regenerated (default ${installed[0]})"
+fi

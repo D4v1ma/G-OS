@@ -79,6 +79,7 @@ def build_gui(args):
                 ("apps", "Default apps", "applications-other-symbolic", self.apps_page),
                 ("region", "Region & time", "preferences-system-time-symbolic", self.region_page),
                 ("power", "Power", "battery-symbolic", self.power_page),
+                ("gaming", "Gaming", "input-gaming-symbolic", self.gaming_page),
                 ("updates", "Software & updates", "system-software-update-symbolic", self.updates_page),
                 ("bedrock", "Bedrock strata", "drive-multidisk-symbolic", self.bedrock_page),
                 ("users", "Users", "system-users-symbolic", self.users_page),
@@ -574,6 +575,69 @@ def build_gui(args):
             s.add(self.button_row("Restart", None, "Restart", lambda: run(["systemctl", "reboot"])))
             s.add(self.button_row("Shut down", None, "Shut down", lambda: run(["systemctl", "poweroff"])))
             pg.add(s)
+            return pg
+
+        # ------------------------------------------------------------ gaming
+        def gaming_page(self):
+            pg = Adw.PreferencesPage()
+            kern = platform.release()
+            st = ui.group("Status")
+            st.add(self.info_row("Kernel", kern + ("  ✓ G-OS kernel" if kern.endswith("-gos") else
+                                                  "  (the G-OS kernel linux-gos is faster for games)")))
+            st.add(self.info_row("Fast Wine/Proton sync (ntsync)", "available" if Path("/dev/ntsync").exists() else "not available"))
+            gm = run(["gamemoded", "-s"])
+            st.add(self.info_row("GameMode", "installed" + (" · active now" if "is active" in gm.stdout else "")
+                                 if gm.returncode != 127 else "not installed"))
+            if Path("/dev/dri").exists():
+                vk = run(["sh", "-c", "vulkaninfo --summary 2>/dev/null | grep -m1 deviceName | cut -d= -f2"]).stdout.strip()
+                st.add(self.info_row("Vulkan GPU", vk or "unknown (install vulkan-tools to see it)"))
+            if os.environ.get("GOS_SOFTWARE_RENDERING"):
+                st.add(Adw.ActionRow(title="⚠ No GPU acceleration",
+                                     subtitle="The desktop is software-rendered (e.g. a VM without 3D). Games will be very slow."))
+            pg.add(st)
+
+            envd = config_home() / "environment.d"
+            envf = envd / "gos-gaming.conf"
+            cur = envf.read_text() if envf.exists() else ""
+            g = ui.group("Every game", "Applies to games started after you log in again")
+
+            def set_env(key, on):
+                lines = [l for l in (envf.read_text().splitlines() if envf.exists() else []) if not l.startswith(key + "=")]
+                if on:
+                    lines.append(f"{key}=1")
+                envd.mkdir(parents=True, exist_ok=True)
+                envf.write_text("\n".join(lines) + ("\n" if lines else ""))
+                self.note("Saved — log out and back in to apply")
+            for key, title, sub in (("MANGOHUD", "MangoHud overlay", "FPS, frame times, CPU/GPU load (Right Shift + F12 hides it)"),
+                                    ("PROTON_ENABLE_WAYLAND", "Proton native Wayland", "Experimental; can lower latency in some games"),
+                                    ("PROTON_USE_NTSYNC", "Proton ntsync", "Use the kernel's fast NT synchronisation (Proton 10+)")):
+                row = Adw.SwitchRow(title=title, subtitle=sub, active=f"{key}=1" in cur)
+                row.connect("notify::active", lambda r, _p, k=key: set_env(k, r.get_active()))
+                g.add(row)
+            pg.add(g)
+
+            steam = ui.group("Steam", "Per game: Properties → General → Launch options")
+            opt = "gamemoderun mangohud %command%"
+            row = Adw.ActionRow(title=opt, subtitle="Performance mode + overlay for one game")
+            row.add_css_class("monospace")
+            cp = Gtk.Button(icon_name="edit-copy-symbolic", valign=Gtk.Align.CENTER, tooltip_text="Copy",
+                            css_classes=["flat"])
+            cp.connect("clicked", lambda *_: (self.get_clipboard().set(opt), self.note("Copied")))
+            row.add_suffix(cp)
+            steam.add(row)
+            row2 = Adw.ActionRow(title="gamescope -f -- %command%", subtitle="Run a game in its own fullscreen micro-compositor")
+            row2.add_css_class("monospace")
+            steam.add(row2)
+            pg.add(steam)
+
+            more = ui.group("Extras")
+            more.add(self.button_row("Proton-GE", "Community Proton build with extra game fixes (AUR)", "Install",
+                                     lambda: self.in_terminal("paru -S --needed proton-ge-custom-bin")))
+            more.add(self.button_row("Heroic Games Launcher", "Epic, GOG and Amazon games", "Install",
+                                     lambda: self.in_terminal("paru -S --needed heroic-games-launcher-bin")))
+            more.add(self.button_row("Performance power profile now", "Until you change it back in Power", "Apply",
+                                     lambda: run(["powerprofilesctl", "set", "performance"]) and self.note("Performance mode on")))
+            pg.add(more)
             return pg
 
         # -------------------------------------------------- software
