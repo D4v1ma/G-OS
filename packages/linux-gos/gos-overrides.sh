@@ -18,7 +18,7 @@ makedepends=("${_gos_md[@]}")
 eval "_zen_prepare() $(declare -f prepare | sed 1d)"
 prepare() {
     _zen_prepare
-    cd "$_srcname"
+    cd "$srcdir/$_srcname"
     echo "==> Applying the G-OS kernel configuration"
     scripts/config \
         `# responsiveness: full preemption, 1000 Hz tick` \
@@ -45,7 +45,7 @@ prepare() {
 }
 
 build() {
-    cd "$_srcname"
+    cd "$srcdir/$_srcname"
     make all
     # Arch also generates the BPF CO-RE header from BTF; BTF is off here, so ship an
     # empty one (only BPF tool developers need it; they can use the stock kernel).
